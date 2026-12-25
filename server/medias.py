@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import json
 import re
 import sqlite3
+from contextlib import closing
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
