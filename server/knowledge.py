@@ -37,6 +37,22 @@ def chunks(text):
 def extract(raw, suffix):
     if suffix in {".txt", ".md", ".csv", ".json"}:
         return raw.decode("utf-8-sig")
+    if suffix == ".pdf":
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(raw), strict=True)
+        if reader.is_encrypted or len(reader.pages)>200:
+            raise ValueError("Encrypted or oversized PDF")
+        parts = []
+        size = 0
+        for i,page in enumerate(reader.pages,1):
+            t = page.extract_text() or ""
+            size += len(t)
+            if size > MAX_BYTES:
+                raise ValueError("Extracted PDF text too large")
+            parts.append(f"[Page {i}]\\n{t}")
+        if not any(p.strip() for p in [x.split("\\n",1)[-1] for x in parts]):
+            raise ValueError("PDF has no extractable text; OCR required")
+        return "\\n".join(parts)
     if suffix not in {".docx", ".xlsx", ".pptx"}:
         raise ValueError("Unsupported document format")
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -58,7 +74,7 @@ def extract(raw, suffix):
 
 async def ingest(path):
     path = Path(path)
-    if path.suffix.lower() not in {".txt", ".md", ".csv", ".json", ".docx", ".xlsx", ".pptx"}:
+    if path.suffix.lower() not in {".txt", ".md", ".csv", ".json", ".docx", ".xlsx", ".pptx", ".pdf"}:
         raise ValueError("Unsupported document format")
     with path.open("rb") as f:
         raw = f.read(MAX_BYTES+1)
