@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, autonomy, fleet, knowledge, leecher, maitre, medias, memoire, rendu, scenes
+from . import agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -558,6 +558,25 @@ async def autonomous_mission(d: LocalChat):
         return JSONResponse({"erreur":"Moteur occupé"},status_code=429)
     async with LOCAL_CHAT_LOCK:
         try:
-            return await autonomy.execute(d.prompt)
+            return await autonomy.execute(d.prompt,state=mission_store.create(d.prompt))
         except Exception:
             return JSONResponse({"erreur":"Mission locale interrompue ou plan invalide"},status_code=503)
+
+@app.get("/api/local/missions")
+async def mission_inventory():
+    return {"missions":mission_store.inventory()}
+
+@app.post("/api/local/missions/{mid}/resume")
+async def resume_mission(mid: str):
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try:
+            state=mission_store.load(mid)
+            if state["status"]=="completed":
+                return state["output"]
+            return await autonomy.execute(state["goal"],state=state)
+        except (ValueError,FileNotFoundError):
+            return JSONResponse({"erreur":"Mission inconnue ou invalide"},status_code=404)
+        except Exception:
+            return JSONResponse({"erreur":"Mission interrompue"},status_code=503)
