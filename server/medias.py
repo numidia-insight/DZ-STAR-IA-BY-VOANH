@@ -29,7 +29,27 @@ async def _public_get(client, url, **kwargs):
     if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):
         raise ValueError("Adresse non publique interdite")
     kwargs["follow_redirects"] = False
-    return await client.get(url, **kwargs)
+    # Connect to the validated IP, preserving HTTP Host and TLS SNI.
+    # This avoids a second DNS lookup of the untrusted hostname.
+    target = httpx.URL(url)
+    ip = addresses[0][4][0]
+    headers = httpx.Headers(kwargs.pop("headers", {}))
+    headers["Host"] = target.netloc.decode("ascii")
+    extensions = dict(kwargs.pop("extensions", {}))
+    extensions["sni_hostname"] = parsed.hostname
+    pinned = target.copy_with(host=ip)
+    async with client.stream("GET", pinned, headers=headers,
+                             extensions=extensions, **kwargs) as response:
+        chunks = bytearray()
+        async for chunk in response.aiter_bytes(chunk_size=65536):
+            if len(chunks) + len(chunk) > 5 * 1024 * 1024:
+                raise ValueError("Document trop volumineux")
+            chunks.extend(chunk)
+        clean_headers = httpx.Headers(response.headers)
+        for key in ("content-encoding", "content-length", "transfer-encoding"):
+            clean_headers.pop(key, None)
+        return httpx.Response(response.status_code, headers=clean_headers,
+                              content=bytes(chunks), request=response.request)
 
 
 DOSSIER = Path.home() / "STARTRECK"
