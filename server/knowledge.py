@@ -46,7 +46,7 @@ async def ingest(path):
         vectors = await embed(batch)
         with closing(connect()) as db, db:
             db.executemany("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?)",
-                [(source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors))])
+                [(MODEL+":"+source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors))])
     return len(parts)
 
 def cosine(a,b):
@@ -57,7 +57,7 @@ def cosine(a,b):
 async def search(question, limit=6):
     if not (ROOT / "index.sqlite").exists(): return []
     q = (await embed([question[:8000]]))[0]
-    with connect() as db:
+    with closing(connect()) as db, db:
         rows = db.execute("SELECT source,body,vector FROM chunks WHERE model=? LIMIT 20000",(MODEL,)).fetchall()
     ranked = sorted(((cosine(q,json.loads(v)),s,t) for s,t,v in rows),reverse=True)
     return [{"titre":s,"texte":t,"moteur":"local","score_source":round(score,3)} for score,s,t in ranked[:max(1,min(limit,12))] if score>0.25]
