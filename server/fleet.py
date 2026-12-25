@@ -14,7 +14,6 @@ import base64
 import json
 import os
 import re
-import sqlite3
 import time
 from pathlib import Path
 
@@ -23,7 +22,7 @@ import httpx
 RPM_WINDOW = 60.0
 REQUEST_TIMEOUT = 120.0
 IMAGE_TIMEOUT = 180.0
-BASE = os.environ.get("STARTRECK_BASE", "https://apihub.agnes-ai.com/v1")
+BASE = "https://apihub.agnes-ai.com/v1"
 MODEL = os.environ.get("STARTRECK_MODEL", "agnes-3.0-flash")
 MODEL_FALLBACK = os.environ.get("STARTRECK_MODEL_FALLBACK", "agnes-2.5-flash")
 IMAGE_MODEL = os.environ.get("STARTRECK_IMAGE_MODEL", "agnes-image-2.5-flash")
@@ -91,8 +90,6 @@ class Flotte:
             cles = parser_cles(cru)
         if not cles:
             cles, self.origine = self._cles_fichier()
-        if not cles:
-            cles = self._cles_bigone()
         self.cles = [Cle(label, cle, rpm) for label, cle, rpm in cles]
         return len(self.cles)
 
@@ -106,86 +103,13 @@ class Flotte:
             return 0
         self.cles = [Cle(label, cle, rpm) for label, cle, rpm in cles]
         self.origine = "collées dans le HUD"
-        self._sauvegarder(cles)
         return len(self.cles)
 
-    @staticmethod
-    def _chemin_sauvegarde() -> Path:
-        """L'endroit stable : PROFILE\\STARTRECK\\cles.json — jamais dans le
-        dossier extrait (bigone-main), que le .bat écrase à chaque mise à
-        jour."""
-        dossier = Path.home() / "STARTRECK"
-        try:
-            dossier.mkdir(parents=True, exist_ok=True)
-            return dossier / "cles.json"
-        except Exception:
-            return CODE_DIR / "cles.json"
-
-    def _sauvegarder(self, cles: list[tuple[str, str, int]]) -> None:
-        try:
-            self._chemin_sauvegarde().write_text(
-                json.dumps({"cles": [f"{l}|{r}|{k}" for l, r, k in cles]},
-                           ensure_ascii=False, indent=2), encoding="utf-8")
-        except Exception:
-            pass
-
     def chemins_cles(self) -> list[Path]:
-        candidats = []
-        env = os.environ.get("STARTRECK_KEYS_FILE", "")
-        if env:
-            candidats.append(Path(env))
-        candidats += [
-            self._chemin_sauvegarde(),
-            CODE_DIR / "cles.json",
-            Path.cwd() / "cles.json",
-            Path.cwd().parent / "cles.json",
-            CODE_DIR.parent / "cles.json",
-        ]
-        vus: set[Path] = set()
-        out = []
-        for c in candidats:
-            if c not in vus:
-                vus.add(c)
-                out.append(c)
-        return out
+        return []
 
     def _cles_fichier(self) -> tuple[list[tuple[str, str, int]], str]:
-        for fichier in self.chemins_cles():
-            if not fichier.exists():
-                continue
-            try:
-                data = json.loads(fichier.read_text(encoding="utf-8"))
-            except Exception:
-                continue
-            entrees = data.get("cles") if isinstance(data, dict) else data
-            cles = parser_cles("\n".join(str(e) for e in entrees)
-                               if isinstance(entrees, list) else "")
-            if cles:
-                return cles, str(fichier)
         return [], ""
-
-    def _cles_bigone(self) -> list[tuple[str, str, int]]:
-        """Import automatique des clés actives d'une installation BIGONE
-        voisine (data/bigone.db, table api_keys) : si tu as déjà armé
-        BIGONE, STARTRECK démarre armé, sans rien retaper."""
-        for candidat in (CODE_DIR.parent / "data" / "bigone.db",
-                         Path.home() / "STARTRECK" / "data" / "bigone.db"):
-            if not candidat.exists():
-                continue
-            try:
-                con = sqlite3.connect(f"file:{candidat}?mode=ro", uri=True)
-                rows = con.execute(
-                    "SELECT COALESCE(label, ''), api_key, rpm_limit "
-                    "FROM api_keys WHERE active = 1 ORDER BY id").fetchall()
-                con.close()
-                if rows:
-                    self.origine = f"importées de {candidat.parent.name}"
-                    return [(r[0] or f"bigone-{i}", r[1],
-                             max(1, int(r[2] or RPM_DEFAUT)))
-                            for i, r in enumerate(rows, 1)]
-            except Exception:
-                continue
-        return []
 
     async def _http(self) -> httpx.AsyncClient:
         if self.client is None or self.client.is_closed:
