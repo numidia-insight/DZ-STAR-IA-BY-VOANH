@@ -5,6 +5,7 @@ import json
 import math
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 import httpx
 
@@ -43,7 +44,7 @@ async def ingest(path):
     for i in range(0,len(parts),16):
         batch = parts[i:i+16]
         vectors = await embed(batch)
-        with connect() as db:
+        with closing(connect()) as db, db:
             db.executemany("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?)",
                 [(source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors))])
     return len(parts)
