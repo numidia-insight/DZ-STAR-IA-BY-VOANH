@@ -25,6 +25,7 @@ IMAGE_TIMEOUT = 180.0
 PROVIDER = os.environ.get("DZ_STAR_PROVIDER", "ollama").lower()
 if PROVIDER not in {"ollama", "agnes"}:
     raise RuntimeError("Unknown AI provider")
+WEB_RESEARCH = os.environ.get("DZ_STAR_WEB_RESEARCH", "0") == "1"
 LOCAL_MODEL = os.environ.get("DZ_STAR_LOCAL_MODEL", "qwen3:8b")
 BASE = "https://apihub.agnes-ai.com/v1"
 MODEL = os.environ.get("STARTRECK_MODEL", "agnes-3.0-flash")
