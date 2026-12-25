@@ -20,7 +20,8 @@ jobs:
       - run: pip-compile --generate-hashes --output-file=requirements-windows.lock requirements.txt
       - run: python -m pip_audit -r requirements-windows.lock --require-hashes --disable-pip
       - run: python -m venv .venv
-      - run: .venv/Scripts/python.exe -m pip install --require-hashes --only-binary=:all: -r requirements-windows.lock
+      - run: |
+          .venv/Scripts/python.exe -m pip install --require-hashes '--only-binary=:all:' -r requirements-windows.lock
       - run: .venv/Scripts/python.exe -m pip check
       - run: .venv/Scripts/python.exe -m unittest discover -s tests -v
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
