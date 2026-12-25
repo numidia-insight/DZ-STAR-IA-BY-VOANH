@@ -1,0 +1,70 @@
+"""Local document retrieval; no remote embeddings or automatic file discovery."""
+import asyncio
+import hashlib
+import json
+import math
+import os
+import sqlite3
+from pathlib import Path
+import httpx
+
+ROOT = Path.home() / "STARTRECK" / "knowledge"
+MODEL = os.environ.get("DZ_STAR_EMBED_MODEL", "bge-m3")
+MAX_BYTES = 2 * 1024 * 1024
+
+def connect():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(ROOT / "index.sqlite")
+    db.execute("CREATE TABLE IF NOT EXISTS chunks (id TEXT PRIMARY KEY, source TEXT, body TEXT, model TEXT, vector TEXT)")
+    return db
+
+async def embed(texts):
+    async with httpx.AsyncClient(trust_env=False, timeout=120) as client:
+        r = await client.post("http://127.0.0.1:11434/api/embed", json={"model": MODEL, "input": texts})
+        r.raise_for_status()
+        vectors = r.json()["embeddings"]
+    if len(vectors) != len(texts) or any(not v or not all(isinstance(x,(int,float)) and math.isfinite(x) for x in v) for v in vectors):
+        raise ValueError("Invalid embeddings")
+    return vectors
+
+def chunks(text):
+    return [text[i:i+1600] for i in range(0,len(text),1400) if text[i:i+1600].strip()]
+
+async def ingest(path):
+    path = Path(path)
+    if path.suffix.lower() not in {".txt", ".md", ".csv", ".json"}:
+        raise ValueError("Unsupported document format")
+    with path.open("rb") as f:
+        raw = f.read(MAX_BYTES+1)
+    if len(raw)>MAX_BYTES:
+        raise ValueError("Document too large")
+    parts = chunks(raw.decode("utf-8-sig"))
+    source = path.name + ":" + hashlib.sha256(raw).hexdigest()[:16]
+    for i in range(0,len(parts),16):
+        batch = parts[i:i+16]
+        vectors = await embed(batch)
+        with connect() as db:
+            db.executemany("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?)",
+                [(source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors))])
+    return len(parts)
+
+def cosine(a,b):
+    if len(a)!=len(b): return -1
+    norm = math.sqrt(sum(x*x for x in a)*sum(x*x for x in b))
+    return sum(x*y for x,y in zip(a,b))/norm if norm else -1
+
+async def search(question, limit=6):
+    if not (ROOT / "index.sqlite").exists(): return []
+    q = (await embed([question[:8000]]))[0]
+    with connect() as db:
+        rows = db.execute("SELECT source,body,vector FROM chunks WHERE model=? LIMIT 20000",(MODEL,)).fetchall()
+    ranked = sorted(((cosine(q,json.loads(v)),s,t) for s,t,v in rows),reverse=True)
+    return [{"titre":s,"texte":t,"moteur":"local","score_source":round(score,3)} for score,s,t in ranked[:max(1,min(limit,12))] if score>0.25]
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("files", nargs="+")
+    args = parser.parse_args()
+    for path in args.files:
+        print(path, asyncio.run(ingest(path)), "chunks")
