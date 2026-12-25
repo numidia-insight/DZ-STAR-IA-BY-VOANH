@@ -87,10 +87,26 @@ async def search(question, limit=6):
     ranked = sorted(((cosine(q,json.loads(v)),s,t) for s,t,v in rows),reverse=True)
     return [{"titre":s,"texte":t,"moteur":"local","score_source":round(score,3)} for score,s,t in ranked[:max(1,min(limit,12))] if score>0.25]
 
+def sources():
+    if not (ROOT / "index.sqlite").exists(): return []
+    with closing(connect()) as db, db:
+        return db.execute("SELECT source,model,count(*) FROM chunks GROUP BY source,model ORDER BY source").fetchall()
+
+def remove(source):
+    if not (ROOT / "index.sqlite").exists(): return 0
+    with closing(connect()) as db, db:
+        db.execute("PRAGMA secure_delete=ON")
+        return db.execute("DELETE FROM chunks WHERE source=?", (source,)).rowcount
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("files", nargs="+")
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--remove")
     args = parser.parse_args()
+    if args.list:
+        for row in sources(): print(*row, sep=" | ")
+    if args.remove: print(remove(args.remove), "chunks removed")
     for path in args.files:
         print(path, asyncio.run(ingest(path)), "chunks")
