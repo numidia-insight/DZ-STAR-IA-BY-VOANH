@@ -4,13 +4,17 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
+import secrets
+import base64
+import binascii
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                StreamingResponse)
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import agents, fleet, leecher, maitre, medias, memoire, rendu, scenes
 
@@ -29,6 +33,19 @@ async def local_only(request: Request, call_next):
         return JSONResponse({"erreur": "Origine interdite"}, status_code=403)
     if request.headers.get("sec-fetch-site") == "cross-site":
         return JSONResponse({"erreur": "Requete intersite interdite"}, status_code=403)
+    password = os.environ.get("DZ_STAR_PASSWORD", "")
+    if len(password) < 16:
+        return JSONResponse({"erreur": "Configurer DZ_STAR_PASSWORD (16 caracteres minimum)"}, status_code=503)
+    try:
+        scheme, encoded = request.headers.get("authorization", "").split(" ", 1)
+        supplied = base64.b64decode(encoded, validate=True).decode("utf-8")
+        valid = scheme.lower() == "basic" and secrets.compare_digest(
+            supplied.encode("utf-8"), ("admin:" + password).encode("utf-8"))
+    except (ValueError, UnicodeError, binascii.Error):
+        valid = False
+    if not valid:
+        return JSONResponse({"erreur": "Authentification requise"}, status_code=401,
+                            headers={"WWW-Authenticate": 'Basic realm="DZ-STAR-IA", charset="UTF-8"'})
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -73,33 +90,33 @@ MAITRE = maitre.Maitre(BUS)
 
 
 class DemandeMission(BaseModel):
-    question: str
-    prenom: str = ""
+    question: str = Field(max_length=12000)
+    prenom: str = Field(default="", max_length=100)
 
 
 class DemandeProfil(BaseModel):
-    prenom: str
+    prenom: str = Field(max_length=100)
 
 
 class DemandeObservation(BaseModel):
-    observation: str
+    observation: str = Field(max_length=4000)
 
 
 class DemandeAnalyse(BaseModel):
-    prenom: str = ""
-    brouillon: str
+    prenom: str = Field(default="", max_length=100)
+    brouillon: str = Field(max_length=12000)
 
 
 class DemandeClassification(BaseModel):
-    limite: int = 30
+    limite: int = Field(default=30, ge=1, le=100)
 
 
 class ColleCles(BaseModel):
-    texte: str
+    texte: str = Field(max_length=16000)
 
 
 class ModifieQuestion(BaseModel):
-    question: str
+    question: str = Field(max_length=12000)
 
 
 class DemandeExport(BaseModel):
@@ -107,7 +124,7 @@ class DemandeExport(BaseModel):
 
 
 class DemandeReecriture(BaseModel):
-    consignes: str
+    consignes: str = Field(max_length=12000)
 
 
 @app.on_event("startup")
@@ -354,6 +371,8 @@ async def _lancer_mission(question: str, consignes: str = "",
         return JSONResponse({"erreur": "aucune clé API armée : colle tes "
                              "clés dans le cadre « Clés API Agnes », ou "
                              "remplis cles.json"}, status_code=503)
+    if sum(not task.done() for task in TACHES.values()) >= 2:
+        return JSONResponse({"erreur": "Deux travaux simultanes maximum"}, status_code=429)
     _COMPTEUR += 1
     mid = _COMPTEUR
     mission = maitre.Mission(mid, question.strip(), consignes, ancien_article,
@@ -419,6 +438,10 @@ async def exporter_film(mid: int, d: DemandeExport) -> JSONResponse:
     if d.format not in rendu.FORMATS:
         return JSONResponse({"erreur": "format inconnu (portrait ou "
                              "paysage)"}, status_code=400)
+    if sum(not task.done() for task in TACHES.values()) >= 2:
+        return JSONResponse({"erreur": "Deux travaux simultanes maximum"}, status_code=429)
+    if ("export", mid, d.format) in TACHES and not TACHES[("export", mid, d.format)].done():
+        return JSONResponse({"erreur": "Export deja actif"}, status_code=409)
     manifest = _manifest_exportable(mid)
     if not manifest:
         return JSONResponse({"erreur": "aucune mission livrée à exporter"},
@@ -447,6 +470,8 @@ async def exporter_film(mid: int, d: DemandeExport) -> JSONResponse:
 
 @app.get("/api/mission/{mid}/film")
 async def film(mid: int, format: str = "portrait") -> FileResponse:
+    if format not in rendu.FORMATS:
+        return JSONResponse({"erreur": "format inconnu"}, status_code=400)
     chemin = fleet.MEDIA / f"mission_{mid}" / f"film_{format}.mp4"
     if not chemin.exists():
         return JSONResponse({"erreur": "film non rendu : lance l'export "
