@@ -8,6 +8,7 @@ import re
 from html import unescape
 
 import httpx
+from .medias import _public_get
 
 TAG_RE = re.compile(r"<[^>]+>")
 STOP = {"le", "la", "les", "de", "des", "du", "un", "une", "et", "ou", "en",
@@ -30,7 +31,7 @@ def _mots(text: str, limite: int = 7) -> str:
 
 async def _get(http: httpx.AsyncClient, url: str, **kw) -> str | None:
     try:
-        r = await http.get(url, timeout=12.0, follow_redirects=False,
+        r = await _public_get(http, url, timeout=12.0, follow_redirects=False,
                            headers={"User-Agent":
                                     "Mozilla/5.0 STARTRECK/1.0 recherche"},
                            **kw)
