@@ -58,6 +58,18 @@ async def speak(text,destination):
             shutil.copyfileobj(src,f)
     return dest
 
+async def ocr(source,language="fra+ara+eng"):
+    source=Path(source).resolve(strict=True)
+    if source.suffix.lower() not in {".png",".jpg",".jpeg",".tif",".tiff"} or source.stat().st_size>20*1024*1024:
+        raise ValueError("Expected image up to 20 MiB")
+    if language not in {"fra","ara","eng","fra+ara+eng"}:
+        raise ValueError("Unsupported OCR language")
+    with tempfile.TemporaryDirectory() as d:
+        out=Path(d)/"ocr"
+        await run(configured("DZ_STAR_TESSERACT_EXE"),[str(source),str(out),"-l",language],timeout=120)
+        with out.with_suffix(".txt").open(encoding="utf-8") as f:
+            return f.read(1000000)
+
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest="action",required=True)
@@ -67,5 +79,8 @@ if __name__=="__main__":
     s=sub.add_parser("speak")
     s.add_argument("text")
     s.add_argument("destination")
+    o=sub.add_parser("ocr")
+    o.add_argument("source")
+    o.add_argument("--language",default="fra+ara+eng")
     a=p.parse_args()
-    print(asyncio.run(transcribe(a.source,a.language) if a.action=="transcribe" else speak(a.text,a.destination)))
+    print(asyncio.run(transcribe(a.source,a.language) if a.action=="transcribe" else ocr(a.source,a.language) if a.action=="ocr" else speak(a.text,a.destination)))
