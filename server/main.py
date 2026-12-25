@@ -16,10 +16,10 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, fleet, leecher, maitre, medias, memoire, rendu, scenes
+from . import agents, fleet, knowledge, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-app = FastAPI(title="DZ-STAR-IA", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
 
 @app.middleware("http")
 async def local_only(request: Request, call_next):
@@ -200,6 +200,8 @@ async def liste_medias_api() -> JSONResponse:
 
 @app.post("/api/medias/tester")
 async def tester_medias_api() -> JSONResponse:
+    if not fleet.WEB_RESEARCH:
+        return JSONResponse({"erreur":"Recherche réseau désactivée"}, status_code=403)
     await medias.tester_disponibilite(tous=True)
     return JSONResponse({"medias": medias.liste_medias(), "stats": medias.stats()})
 
@@ -512,3 +514,38 @@ async def arret() -> None:
     if fleet.FLOTTE.client and not fleet.FLOTTE.client.is_closed:
         with contextlib.suppress(Exception):
             await fleet.FLOTTE.client.aclose()
+
+class LocalChat(BaseModel):
+    prompt: str = Field(min_length=1,max_length=12000)
+    role: str = Field(default="general",max_length=20)
+
+LOCAL_CHAT_LOCK = asyncio.Lock()
+
+@app.get("/control", response_class=HTMLResponse)
+async def control():
+    return (WEB / "control.html").read_text(encoding="utf-8")
+
+@app.get("/api/local/status")
+async def local_status():
+    return {"provider":fleet.PROVIDER,"web_research":fleet.WEB_RESEARCH,
+            "models":fleet.LOCAL_MODELS,"embedding":knowledge.MODEL,
+            "sources":len(knowledge.sources())}
+
+@app.get("/api/local/sources")
+async def local_sources():
+    return {"sources":knowledge.sources()}
+
+@app.post("/api/local/chat")
+async def local_chat(d: LocalChat):
+    if fleet.PROVIDER!="ollama":
+        return JSONResponse({"erreur":"Mode local requis"},status_code=403)
+    if d.role not in fleet.LOCAL_MODELS:
+        return JSONResponse({"erreur":"Role inconnu"},status_code=400)
+    if LOCAL_CHAT_LOCK.locked():
+        return JSONResponse({"erreur":"Moteur occupé"},status_code=429)
+    async with LOCAL_CHAT_LOCK:
+        try:
+            answer=await asyncio.wait_for(fleet.FLOTTE.call([{"role":"user","content":d.prompt}],role=d.role),timeout=300)
+            return {"answer":answer}
+        except Exception:
+            return JSONResponse({"erreur":"Moteur local indisponible"},status_code=503)
