@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import socket
+from urllib.parse import urlsplit
 import json
 import re
 import sqlite3
@@ -13,6 +16,21 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import httpx
+
+async def _public_get(client, url, **kwargs):
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("URL interdite")
+    if parsed.port not in {None, 80, 443}:
+        raise ValueError("Port interdit")
+    addresses = await asyncio.get_running_loop().getaddrinfo(
+        parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80),
+        type=socket.SOCK_STREAM)
+    if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):
+        raise ValueError("Adresse non publique interdite")
+    kwargs["follow_redirects"] = False
+    return await client.get(url, **kwargs)
+
 
 DOSSIER = Path.home() / "STARTRECK"
 DB_PATH = DOSSIER / "medias.db"
@@ -228,7 +246,7 @@ async def _tester_un(client: httpx.AsyncClient, media: sqlite3.Row) -> None:
     disponible = 0
     erreur = ""
     try:
-        response = await client.get(media["flux"], timeout=10, follow_redirects=True,
+        response = await _public_get(client, media["flux"], timeout=10, follow_redirects=True,
                                     headers={"User-Agent": USER_AGENT})
         response.raise_for_status()
         parser_flux(response.content)
@@ -250,7 +268,7 @@ async def tester_disponibilite(ids: list[str] | None = None, tous: bool = False)
     if ids is not None:
         rows = [row for row in rows if row["id"] in ids]
     sem = asyncio.Semaphore(3)
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=False) as client:
         async def tester(row: sqlite3.Row) -> None:
             async with sem:
                 await _tester_un(client, row)
@@ -259,7 +277,7 @@ async def tester_disponibilite(ids: list[str] | None = None, tous: bool = False)
 
 
 async def _items_flux(client: httpx.AsyncClient, media: dict) -> list[dict]:
-    response = await client.get(media["flux"], timeout=12, follow_redirects=True,
+    response = await _public_get(client, media["flux"], timeout=12, follow_redirects=True,
                                 headers={"User-Agent": USER_AGENT})
     response.raise_for_status()
     return parser_flux(response.content)
@@ -271,7 +289,7 @@ async def _lire_article(client: httpx.AsyncClient, item: dict) -> str:
     if not url.startswith(("http://", "https://")):
         return texte_flux[:6000]
     try:
-        response = await client.get(url, timeout=12, follow_redirects=True,
+        response = await _public_get(client, url, timeout=12, follow_redirects=True,
                                     headers={"User-Agent": USER_AGENT})
         if response.status_code == 200:
             texte = extraire_texte_html(response.text)
@@ -306,7 +324,7 @@ async def rechercher(requete: str, publier=None, max_articles: int = 12) -> list
     if not disponibles:
         return []
     sem = asyncio.Semaphore(3)
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=False) as client:
         async def traitier(media: dict) -> list[dict]:
             async with sem:
                 try:
