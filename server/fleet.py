@@ -81,6 +81,8 @@ class Flotte:
         self.cles: list[Cle] = []
         self.client: httpx.AsyncClient | None = None
         self.origine = ""
+        self.request_count = 0
+        self.request_limit = 300
 
     # ————— chargement —————
     def charger(self) -> int:
@@ -111,9 +113,14 @@ class Flotte:
     def _cles_fichier(self) -> tuple[list[tuple[str, str, int]], str]:
         return [], ""
 
+    def _reserve_request(self) -> None:
+        if self.request_count >= self.request_limit:
+            raise RuntimeError("Budget API de session atteint")
+        self.request_count += 1
+
     async def _http(self) -> httpx.AsyncClient:
         if self.client is None or self.client.is_closed:
-            self.client = httpx.AsyncClient(timeout=REQUEST_TIMEOUT)
+            self.client = httpx.AsyncClient(timeout=REQUEST_TIMEOUT, trust_env=False)
         return self.client
 
     # ————— texte —————
@@ -171,6 +178,7 @@ class Flotte:
         erreur: Exception | None = None
         for model in (MODEL, MODEL_FALLBACK):
             try:
+                self._reserve_request()
                 resp = await http.post(
                     f"{BASE}/chat/completions",
                     json={"model": model, "messages": messages,
@@ -226,6 +234,7 @@ class Flotte:
             cle.appels_image += 1
             http = await self._http()
             try:
+                self._reserve_request()
                 resp = await http.post(
                     f"{BASE}/images/generations",
                     json={"model": IMAGE_MODEL, "prompt": prompt, "n": 1,
