@@ -1,6 +1,9 @@
 """Local document retrieval; no remote embeddings or automatic file discovery."""
 import asyncio
 import hashlib
+import io
+import zipfile
+import xml.etree.ElementTree as ET
 import json
 import math
 import os
@@ -31,15 +34,37 @@ async def embed(texts):
 def chunks(text):
     return [text[i:i+1600] for i in range(0,len(text),1400) if text[i:i+1600].strip()]
 
+def extract(raw, suffix):
+    if suffix in {".txt", ".md", ".csv", ".json"}:
+        return raw.decode("utf-8-sig")
+    if suffix not in {".docx", ".xlsx", ".pptx"}:
+        raise ValueError("Unsupported document format")
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        if len(entries)>1000 or sum(e.file_size for e in entries)>20*1024*1024:
+            raise ValueError("Office archive too large")
+        selected = []
+        for e in entries:
+            name = e.filename
+            if (suffix == ".docx" and name == "word/document.xml"
+                or suffix == ".xlsx" and (name == "xl/sharedStrings.xml" or name.startswith("xl/worksheets/sheet") and name.endswith(".xml"))
+                or suffix == ".pptx" and name.startswith("ppt/slides/slide") and name.endswith(".xml")):
+                data = archive.read(e)
+                if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+                    raise ValueError("XML declarations forbidden")
+                root = ET.fromstring(data)
+                selected.extend(node.text for node in root.iter() if node.tag.rsplit("}",1)[-1] in {"t","v"} and node.text)
+        return "\n".join(selected)[:MAX_BYTES]
+
 async def ingest(path):
     path = Path(path)
-    if path.suffix.lower() not in {".txt", ".md", ".csv", ".json"}:
+    if path.suffix.lower() not in {".txt", ".md", ".csv", ".json", ".docx", ".xlsx", ".pptx"}:
         raise ValueError("Unsupported document format")
     with path.open("rb") as f:
         raw = f.read(MAX_BYTES+1)
     if len(raw)>MAX_BYTES:
         raise ValueError("Document too large")
-    parts = chunks(raw.decode("utf-8-sig"))
+    parts = chunks(extract(raw, path.suffix.lower()))
     source = path.name + ":" + hashlib.sha256(raw).hexdigest()[:16]
     for i in range(0,len(parts),16):
         batch = parts[i:i+16]
