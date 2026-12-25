@@ -1,3 +1,6 @@
 # Local AI (experimental)
 Default provider: Ollama at 127.0.0.1:11434. Install Ollama separately from its official distribution and obtain a reviewed model before offline operation. Default model qwen3:8b; override DZ_STAR_LOCAL_MODEL with a locally installed model. No Agnes fallback. Set DZ_STAR_PROVIDER=agnes only for explicit cloud use. DZ_STAR_WEB_RESEARCH=1 enables online mission research; default is off in local mode. Other interface endpoints and browser features still require audit before claiming full network isolation. Use OS outbound firewall restrictions for strict offline operation.
 Local image generation is not implemented; remote image calls are disabled in local mode. Model weights and original code licensing require review. Larger models require adequate RAM/VRAM; benchmark on actual hardware.
+
+## Private knowledge
+Install the reviewed bge-m3 model locally, then run .venv/Scripts/python.exe -m server.knowledge path/to/document.txt. Only explicitly named UTF-8 TXT, MD, CSV and JSON files up to 2 MiB are accepted. The index is stored under ~/STARTRECK/knowledge. It contains plaintext chunks and vectors; use OS disk encryption and restrict account access. No automatic scanning. PDF and Office ingestion are not implemented yet.
