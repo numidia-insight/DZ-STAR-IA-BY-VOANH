@@ -22,6 +22,10 @@ import httpx
 RPM_WINDOW = 60.0
 REQUEST_TIMEOUT = 120.0
 IMAGE_TIMEOUT = 180.0
+PROVIDER = os.environ.get("DZ_STAR_PROVIDER", "ollama").lower()
+if PROVIDER not in {"ollama", "agnes"}:
+    raise RuntimeError("Unknown AI provider")
+LOCAL_MODEL = os.environ.get("DZ_STAR_LOCAL_MODEL", "qwen3:8b")
 BASE = "https://apihub.agnes-ai.com/v1"
 MODEL = os.environ.get("STARTRECK_MODEL", "agnes-3.0-flash")
 MODEL_FALLBACK = os.environ.get("STARTRECK_MODEL_FALLBACK", "agnes-2.5-flash")
@@ -86,6 +90,10 @@ class Flotte:
 
     # ————— chargement —————
     def charger(self) -> int:
+        if PROVIDER == "ollama":
+            self.origine = "Ollama local"
+            self.cles = [Cle("Ollama local", "", 30)]
+            return 1
         cles: list[tuple[str, str, int]] = []
         cru = os.environ.get("STARTRECK_API_KEYS", "")
         if cru:
@@ -100,6 +108,8 @@ class Flotte:
         ligne, format libre : « sk-… » ou « label|rpm|sk-… »), et sauvegarde
         automatiquement dans cles.json pour survivre au redémarrage ET au
         retéléchargement du .bat (sauvegarde hors du dossier extrait)."""
+        if PROVIDER == "ollama":
+            return 0
         cles = parser_cles(texte)
         if not cles:
             return 0
@@ -182,6 +192,17 @@ class Flotte:
     async def _execute_texte(self, cle: Cle, messages, max_tokens,
                              temperature) -> tuple[str, bool]:
         http = await self._http()
+        if PROVIDER == "ollama":
+            self._reserve_request()
+            response = await http.post("http://127.0.0.1:11434/api/chat",
+                json={"model": LOCAL_MODEL, "messages": messages, "stream": False,
+                      "options": {"num_predict": min(max_tokens, 8192), "temperature": temperature}})
+            response.raise_for_status()
+            data = response.json()
+            content = data.get("message", {}).get("content", "")
+            if not isinstance(content, str) or not content.strip():
+                raise RuntimeError("Ollama returned no text")
+            return content, data.get("done_reason") != "length"
         erreur: Exception | None = None
         for model in (MODEL, MODEL_FALLBACK):
             try:
@@ -226,6 +247,8 @@ class Flotte:
     # ————— images —————
     async def image(self, prompt: str, chemin: Path, taille: str = "1024x1024"
                     ) -> Path | None:
+        if PROVIDER == "ollama":
+            return None  # No remote image generation in local mode.
         prompt = f"{prompt.strip()[:850]} — {NUDITY_BAN}"
         for _ in range(6):
             now = time.monotonic()
