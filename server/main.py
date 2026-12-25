@@ -6,7 +6,7 @@ import contextlib
 import json
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                StreamingResponse)
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +15,27 @@ from pydantic import BaseModel
 from . import agents, fleet, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-app = FastAPI(title="DZ-STAR-IA")
+app = FastAPI(title="DZ-STAR-IA", docs_url=None, redoc_url=None, openapi_url=None)
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    host = request.headers.get("host", "")
+    if host not in {"127.0.0.1:7891", "localhost:7891"}:
+        return JSONResponse({"erreur": "Host interdit"}, status_code=403)
+    if request.client is None or request.client.host not in {"127.0.0.1", "::1"}:
+        return JSONResponse({"erreur": "Acces local uniquement"}, status_code=403)
+    origin = request.headers.get("origin")
+    if origin and origin != "http://" + host:
+        return JSONResponse({"erreur": "Origine interdite"}, status_code=403)
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        return JSONResponse({"erreur": "Requete intersite interdite"}, status_code=403)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 MISSIONS: dict[int, maitre.Mission] = {}
 TACHES: dict[int, asyncio.Task] = {}
@@ -199,7 +219,7 @@ async def coller_cles(d: ColleCles) -> JSONResponse:
                              "au moins une clé sk-…)"}, status_code=400)
     await BUS.publier({"type": "systeme",
                        "texte": f"Flotte armée à chaud — {n} clé(s) collée(s) "
-                       "dans le HUD et sauvegardée(s).",
+                       "dans le HUD pour cette session.",
                        "cles": n})
     return JSONResponse({"cles": n, "stats": fleet.FLOTTE.stats(),
                          "armee": True})
