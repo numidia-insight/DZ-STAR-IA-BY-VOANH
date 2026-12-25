@@ -583,4 +583,4 @@ async def resume_mission(mid: str):
 
 @app.get("/api/local/resources")
 async def local_resources():
-    return monitor.snapshot()
+    return await asyncio.to_thread(monitor.snapshot)
