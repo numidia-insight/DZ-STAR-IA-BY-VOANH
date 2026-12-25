@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import agents, fleet, leecher, medias, memoire as memoire_store, scenes
+from . import agents, fleet, knowledge, leecher, medias, memoire as memoire_store, scenes
 
 ARCHIVE_DIR = Path.home() / "STARTRECK"
 ARCHIVE = ARCHIVE_DIR / "missions.json"
@@ -293,8 +293,8 @@ class Maitre:
             await self._publier(mission, ev)
 
         if fleet.PROVIDER == "ollama" and not fleet.WEB_RESEARCH:
-            mission.docs = []
-            await self._publier(mission, {"type": "recherche_finie", "total": 0, "medias": 0, "classes": 0})
+            mission.docs = await knowledge.search(mission.question)
+            await self._publier(mission, {"type": "recherche_finie", "total": len(mission.docs), "medias": 0, "classes": 0})
             return
         resultats = await asyncio.gather(
             leecher.moissonner(mission.question, [], publier),
