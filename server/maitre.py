@@ -292,6 +292,10 @@ class Maitre:
         async def publier(ev: dict) -> None:
             await self._publier(mission, ev)
 
+        if fleet.PROVIDER == "ollama" and not fleet.WEB_RESEARCH:
+            mission.docs = []
+            await self._publier(mission, {"type": "recherche_finie", "total": 0, "medias": 0, "classes": 0})
+            return
         resultats = await asyncio.gather(
             leecher.moissonner(mission.question, [], publier),
             medias.rechercher(mission.question, publier),
