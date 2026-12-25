@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -580,3 +580,7 @@ async def resume_mission(mid: str):
             return JSONResponse({"erreur":"Mission inconnue ou invalide"},status_code=404)
         except Exception:
             return JSONResponse({"erreur":"Mission interrompue"},status_code=503)
+
+@app.get("/api/local/resources")
+async def local_resources():
+    return monitor.snapshot()
