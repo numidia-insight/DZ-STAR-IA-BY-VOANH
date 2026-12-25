@@ -110,7 +110,7 @@ def _connexion() -> sqlite3.Connection:
 def initialiser() -> None:
     DOSSIER.mkdir(parents=True, exist_ok=True)
     seeds = json.loads(SEED.read_text(encoding="utf-8"))
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         connexion.executescript(SCHEMA)
         for media in seeds:
             connexion.execute(
@@ -138,13 +138,13 @@ def _media_dict(row: sqlite3.Row) -> dict:
 
 def liste_medias() -> list[dict]:
     initialiser()
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         rows = connexion.execute("SELECT * FROM medias").fetchall()
     return sorted((_media_dict(row) for row in rows), key=lambda media: media["score"], reverse=True)
 
 
 def _medias_pour_test(limite: int | None = None, tous: bool = False) -> list[sqlite3.Row]:
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         if tous:
             rows = connexion.execute("SELECT * FROM medias ORDER BY priorite DESC, fiabilite DESC").fetchall()
         else:
@@ -275,7 +275,7 @@ async def _tester_un(client: httpx.AsyncClient, media: sqlite3.Row) -> None:
     except Exception as exc:
         erreur = str(exc)[:240]
     delai = round((datetime.now(timezone.utc) - debut).total_seconds() * 1000)
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         connexion.execute(
             """UPDATE medias SET disponible=?, dernier_test=?, delai_ms=?, erreur=?
             WHERE id=?""",
@@ -322,7 +322,7 @@ async def _lire_article(client: httpx.AsyncClient, item: dict) -> str:
 
 
 def _enregistrer_connaissance(doc: dict, requete: str) -> None:
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         connexion.execute(
             """INSERT INTO connaissances
             (url, titre, media_id, media, pays, sujet, texte, date_publication,
@@ -395,7 +395,7 @@ def connaissances(recherche: str = "", categorie: str = "", limite: int = 150) -
         clauses.append("categorie=?")
         params.append(categorie)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         rows = connexion.execute(
             f"SELECT * FROM connaissances{where} ORDER BY date_extraction DESC LIMIT ?",
             (*params, max(1, min(limite, 500))),
@@ -405,7 +405,7 @@ def connaissances(recherche: str = "", categorie: str = "", limite: int = 150) -
 
 def categories() -> list[str]:
     initialiser()
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         rows = connexion.execute(
             "SELECT DISTINCT categorie FROM connaissances WHERE categorie != '' ORDER BY categorie"
         ).fetchall()
@@ -415,7 +415,7 @@ def categories() -> list[str]:
 def mettre_a_jour_classes(classes: list[dict]) -> int:
     initialiser()
     total = 0
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         for item in classes:
             if not isinstance(item, dict) or not item.get("url"):
                 continue
@@ -433,7 +433,7 @@ def mettre_a_jour_classes(classes: list[dict]) -> int:
 
 def stats() -> dict:
     initialiser()
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         total = connexion.execute("SELECT COUNT(*) FROM connaissances").fetchone()[0]
         disponibles = connexion.execute("SELECT COUNT(*) FROM medias WHERE disponible=1").fetchone()[0]
         medias_total = connexion.execute("SELECT COUNT(*) FROM medias").fetchone()[0]
