@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fastapi.responses import FileResponse
-from . import model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import inference_gate, model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -748,3 +748,7 @@ async def local_decision(d: DecisionRequest):
 async def local_models():
     try: return await model_manager.inventory()
     except Exception: return JSONResponse({"erreur":"Inventaire Ollama indisponible"},status_code=503)
+
+@app.get("/api/local/performance")
+async def local_performance():
+    return {"samples":inference_gate.metrics(),"scope":"current server process"}
