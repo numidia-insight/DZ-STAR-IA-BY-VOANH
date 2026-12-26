@@ -1022,3 +1022,47 @@ async def studio_video(request:Request,mode:str,name:str):
 async def local_performance():
     from . import performance
     return performance.report()
+
+
+class QueueSubmission(BaseModel):
+    kind: str = Field(max_length=20)
+    priority: int = Field(default=5,ge=1,le=10)
+    text: str = Field(min_length=1,max_length=24000)
+    workspace: str = Field(default="default",max_length=64)
+    format: str = Field(default="article",max_length=10)
+    language: str = Field(default="fr",max_length=2)
+
+@app.post("/api/local/jobs")
+async def queue_submit(d:QueueSubmission):
+    from . import job_queue,knowledge,subtitles
+    try:
+        if d.kind=="fact_check":
+            if len(d.text)>4000: raise ValueError("Claim too long")
+            knowledge.database(d.workspace)
+            payload={"claim":d.text,"workspace":d.workspace}
+        elif d.kind=="editorial":
+            if d.format not in {"article","summary","chapters","social"} or d.language not in {"fr","ar","en"}: raise ValueError("Invalid format")
+            subtitles.parse_srt(d.text)
+            payload={"srt":d.text,"format":d.format,"language":d.language}
+        else: raise ValueError("Invalid job")
+        return {"id":job_queue.submit(d.kind,payload,d.priority)}
+    except ValueError: return JSONResponse({"erreur":"Tâche invalide ou file pleine"},status_code=400)
+
+@app.get("/api/local/jobs")
+async def queue_inventory():
+    from . import job_queue
+    return {"jobs":job_queue.inventory()}
+
+@app.get("/api/local/jobs/{ident}")
+async def queue_result(ident:str):
+    from . import job_queue
+    try: return job_queue.result(ident)
+    except ValueError: return JSONResponse({"erreur":"Tâche inconnue"},status_code=404)
+
+@app.post("/api/local/jobs/run-one")
+async def queue_run_one():
+    from . import job_worker
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        return await job_worker.run_one()
