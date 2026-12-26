@@ -973,3 +973,14 @@ async def editorial_draft(d:EditorialRequest):
         try: return await editorial.draft(d.srt,d.format,d.language)
         except ValueError: return JSONResponse({"erreur":"Transcription ou brouillon invalide"},status_code=400)
         except Exception: return JSONResponse({"erreur":"Production interrompue"},status_code=503)
+
+
+@app.post("/api/local/fact-check")
+async def local_fact_check(d:LocalChat):
+    from . import fact_check
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try: return await fact_check.assess(d.prompt,d.workspace or "default")
+        except ValueError: return JSONResponse({"erreur":"Affirmation ou analyse invalide"},status_code=400)
+        except Exception: return JSONResponse({"erreur":"Analyse interrompue"},status_code=503)
