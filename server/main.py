@@ -1066,3 +1066,17 @@ async def queue_run_one():
         return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
     async with LOCAL_CHAT_LOCK:
         return await job_worker.run_one()
+
+
+class QueueTransition(BaseModel):
+    action: str = Field(max_length=10)
+
+@app.post("/api/local/jobs/{ident}/transition")
+async def queue_transition(ident:str,d:QueueTransition):
+    from . import job_queue
+    try:
+        if not job_queue.transition(ident,d.action):
+            return JSONResponse({"erreur":"Transition impossible"},status_code=409)
+        return {"changed":True}
+    except ValueError:
+        return JSONResponse({"erreur":"Action invalide"},status_code=400)
