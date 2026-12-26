@@ -6,6 +6,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 import json
 import math
+import re
+import unicodedata
 import os
 import sqlite3
 from contextlib import closing
@@ -97,13 +99,30 @@ def cosine(a,b):
     norm = math.sqrt(sum(x*x for x in a)*sum(x*x for x in b))
     return sum(x*y for x,y in zip(a,b))/norm if norm else -1
 
+def terms(text):
+    return set(re.findall(r"[^\W_]+",unicodedata.normalize("NFKC",text).casefold()))
+
+def rank_hybrid(question,q,rows,limit=6):
+    words=terms(question)
+    ranked=[]
+    for cid,s,t,v in rows:
+        semantic=cosine(q,json.loads(v)) if q is not None else -1
+        lexical=len(words & terms(t))/max(1,len(words))
+        if semantic<=0.25 and lexical<=0: continue
+        combined=0.7*max(0,semantic)+0.3*lexical if q is not None else lexical
+        ranked.append((combined,cid,s,t,semantic,lexical))
+    ranked.sort(key=lambda x:(-x[0],x[1]))
+    return [{"titre":s,"texte":t,"moteur":"local","score_source":round(score,3),"chunk_id":cid,"semantic_score":round(sem,3) if q is not None else None,"lexical_score":round(lex,3),"retrieval":"hybrid" if q is not None else "lexical"} for score,cid,s,t,sem,lex in ranked[:max(1,min(limit,12))]]
+
 async def search(question, limit=6):
     if not (ROOT / "index.sqlite").exists(): return []
-    q = (await embed([question[:8000]]))[0]
+    try:
+        q = (await embed([question[:8000]]))[0]
+    except (httpx.HTTPError,ValueError,TimeoutError):
+        q = None
     with closing(connect()) as db, db:
-        rows = db.execute("SELECT source,body,vector FROM chunks WHERE model=? LIMIT 20000",(MODEL,)).fetchall()
-    ranked = sorted(((cosine(q,json.loads(v)),s,t) for s,t,v in rows),reverse=True)
-    return [{"titre":s,"texte":t,"moteur":"local","score_source":round(score,3)} for score,s,t in ranked[:max(1,min(limit,12))] if score>0.25]
+        rows = db.execute("SELECT id,source,body,vector FROM chunks WHERE model=? ORDER BY id LIMIT 20000",(MODEL,)).fetchall()
+    return rank_hybrid(question,q,rows,limit)
 
 def sources():
     if not (ROOT / "index.sqlite").exists(): return []
