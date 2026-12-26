@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -684,3 +684,11 @@ async def graph_review(workspace: str,edge_id: int,d: GraphDecision):
 async def graph_remove(workspace: str,edge_id: int):
     try: return {"ok":knowledge_graph.remove(workspace,edge_id)}
     except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
+
+@app.post("/api/local/research")
+async def local_research(d: LocalChat):
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try: return await deep_research.research(d.prompt)
+        except Exception: return JSONResponse({"erreur":"Recherche locale indisponible"},status_code=503)
