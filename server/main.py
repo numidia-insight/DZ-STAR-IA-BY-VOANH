@@ -1080,3 +1080,38 @@ async def queue_transition(ident:str,d:QueueTransition):
         return {"changed":True}
     except ValueError:
         return JSONResponse({"erreur":"Action invalide"},status_code=400)
+
+
+async def continuous_tick():
+    from . import job_worker
+    if fleet.PROVIDER!="ollama": return {"state":"deferred"}
+    if LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()): return {"state":"busy"}
+    async with LOCAL_CHAT_LOCK:
+        return await job_worker.run_one()
+
+@app.get("/api/local/continuous")
+async def continuous_status():
+    from .continuous import SUPERVISOR
+    return SUPERVISOR.status()
+
+@app.post("/api/local/continuous/start")
+async def continuous_start():
+    from .continuous import SUPERVISOR
+    if fleet.PROVIDER!="ollama": return JSONResponse({"erreur":"Moteur local requis"},status_code=409)
+    return {"started":SUPERVISOR.start(continuous_tick),**SUPERVISOR.status()}
+
+@app.post("/api/local/continuous/stop")
+async def continuous_stop():
+    from .continuous import SUPERVISOR
+    SUPERVISOR.stop()
+    return SUPERVISOR.status()
+
+@app.on_event("shutdown")
+async def continuous_shutdown():
+    from .continuous import SUPERVISOR
+    SUPERVISOR.stop()
+    if SUPERVISOR.task is not None and not SUPERVISOR.task.done():
+        try: await asyncio.wait_for(asyncio.shield(SUPERVISOR.task),10)
+        except TimeoutError:
+            SUPERVISOR.task.cancel()
+            await asyncio.gather(SUPERVISOR.task,return_exceptions=True)
