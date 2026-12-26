@@ -14,6 +14,7 @@ class EvaluationTests(unittest.TestCase):
             answers=iter(c[2] for c in evaluation.CASES)
             async def fake(messages,**kw): return next(answers)
             result=asyncio.run(evaluation.benchmark("general",fake))
-            self.assertEqual(result["passed"],4)
+            self.assertEqual(result["passed"],len(evaluation.CASES))
+            self.assertEqual(result["total"],len(evaluation.CASES))
             self.assertEqual(evaluation.history()[0],result)
             self.assertGreater(evaluation.feedback("question","wrong","correct"),0)
