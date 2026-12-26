@@ -36,3 +36,17 @@ jobs:
           name: numidia-ai-rc1-candidate
           path: NUMIDIA-AI-RC1.zip
           if-no-files-found: error
+      - run: |
+          $hash = (Get-FileHash NUMIDIA-AI-RC1.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          python tools/verify_candidate.py NUMIDIA-AI-RC1.zip $env:GITHUB_SHA $hash
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
+          Set-Content -Path NUMIDIA-AI-RC1.sha256 -Value $hash
+          .venv/Scripts/python.exe -m pip inspect > dependency-inventory.json
+          if ($LASTEXITCODE -ne 0) { throw 'Inventory failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-integrity-and-inventory
+          path: |
+            NUMIDIA-AI-RC1.sha256
+            dependency-inventory.json
+          if-no-files-found: error
