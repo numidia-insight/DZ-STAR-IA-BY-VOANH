@@ -1092,7 +1092,8 @@ async def continuous_tick():
 @app.get("/api/local/continuous")
 async def continuous_status():
     from .continuous import SUPERVISOR
-    return SUPERVISOR.status()
+    from . import job_queue
+    return {**SUPERVISOR.status(),"persistent_events":job_queue.event_history()}
 
 @app.post("/api/local/continuous/start")
 async def continuous_start():
