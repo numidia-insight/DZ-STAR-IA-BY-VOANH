@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fastapi.responses import FileResponse
-from . import inference_gate, model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import router, inference_gate, model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -541,8 +541,8 @@ async def local_sources():
 async def local_chat(d: LocalChat):
     if fleet.PROVIDER!="ollama":
         return JSONResponse({"erreur":"Mode local requis"},status_code=403)
-    if d.role not in fleet.LOCAL_MODELS:
-        return JSONResponse({"erreur":"Role inconnu"},status_code=400)
+    try: routing=router.choose(d.prompt,d.role)
+    except ValueError: return JSONResponse({"erreur":"Role ou instruction invalide"},status_code=400)
     if d.workspace is not None:
         try: conversations.validate(d.workspace)
         except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
@@ -552,9 +552,9 @@ async def local_chat(d: LocalChat):
         try:
             messages=conversations.context(d.workspace) if d.workspace else []
             messages.append({"role":"user","content":d.prompt})
-            answer=await asyncio.wait_for(fleet.FLOTTE.call(messages,role=d.role),timeout=300)
+            answer=await asyncio.wait_for(fleet.FLOTTE.call(messages,role=routing['role']),timeout=300)
             if d.workspace: conversations.append(d.workspace,d.prompt,answer)
-            return {"answer":answer}
+            return {"answer":answer,"routing":routing}
         except Exception:
             return JSONResponse({"erreur":"Moteur local indisponible"},status_code=503)
 
