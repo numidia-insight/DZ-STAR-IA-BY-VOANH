@@ -1,0 +1,4 @@
+# Recovery
+Stop the application and scheduled jobs before snapshot or migration.
+Run `python -m server.recovery snapshot backup.zip`, then encrypt using server.vault. Decrypt on a trusted encrypted disk before running `python -m server.recovery restore backup.zip restored`. The destination must not exist. Inspect restored data before manually migrating into STARTRECK. No automatic live replacement.
+Coverage: five listed SQLite databases, matching mission/proposal JSON and export files. Other legacy stores, original documents, models, configuration and media are not included. Maximum uncompressed data 128 MiB and 2000 files. ZIP checksums detect corruption, not malicious authorship; use authenticated vault encryption. Temporary files and recovered data are plaintext. A failed copy can leave partial output. Keep original backup until a real recovery has been tested.
