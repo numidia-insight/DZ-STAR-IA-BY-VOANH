@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fastapi.responses import FileResponse
-from . import office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -714,3 +714,12 @@ async def office_export(d: OfficeRequest):
 async def office_download(name: str):
     try: return FileResponse(office.locate(name),filename=name)
     except (ValueError,FileNotFoundError): return JSONResponse({"erreur":"Document inconnu"},status_code=404)
+
+class AnalyticsRequest(BaseModel):
+    csv: str = Field(max_length=2000000)
+    delimiter: str = Field(default=",",max_length=1)
+
+@app.post("/api/local/analytics")
+async def local_analytics(d: AnalyticsRequest):
+    try: return await asyncio.to_thread(analytics.profile,d.csv,d.delimiter)
+    except (ValueError,analytics.csv.Error): return JSONResponse({"erreur":"CSV invalide"},status_code=400)
