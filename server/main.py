@@ -533,8 +533,9 @@ async def local_status():
             "sources":len(knowledge.sources())}
 
 @app.get("/api/local/sources")
-async def local_sources():
-    return {"sources":knowledge.sources()}
+async def local_sources(workspace: str="default"):
+    try: return {"sources":knowledge.sources(workspace)}
+    except ValueError as e: raise HTTPException(400,str(e))
 
 @app.post("/api/local/chat")
 async def local_chat(d: LocalChat):
@@ -693,7 +694,7 @@ async def local_research(d: LocalChat):
     if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
         return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
     async with LOCAL_CHAT_LOCK:
-        try: return await deep_research.research(d.prompt)
+        try: return await deep_research.research(d.prompt,workspace=d.workspace or "default")
         except Exception: return JSONResponse({"erreur":"Recherche locale indisponible"},status_code=503)
 
 class OfficeSection(BaseModel):
