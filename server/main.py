@@ -811,3 +811,14 @@ async def local_semantic(d: LocalChat):
         try: return await semantic_engine.extract(d.prompt,d.workspace or "default")
         except ValueError: raise HTTPException(400,"Invalid semantic extraction")
         except TimeoutError: raise HTTPException(504,"Local extraction timed out")
+
+
+@app.post("/api/local/fusion")
+async def local_fusion(d: LocalChat):
+    from . import fusion
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur local indisponible ou occupé"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try: return await fusion.answer(d.prompt,d.workspace or "default")
+        except ValueError: return JSONResponse({"erreur":"Réponse ou requête invalide"},status_code=400)
+        except Exception: return JSONResponse({"erreur":"Fusion interrompue"},status_code=503)
