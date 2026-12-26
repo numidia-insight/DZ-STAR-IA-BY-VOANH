@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -518,6 +518,7 @@ async def arret() -> None:
 class LocalChat(BaseModel):
     prompt: str = Field(min_length=1,max_length=12000)
     role: str = Field(default="general",max_length=20)
+    workspace: str | None = Field(default=None,max_length=64)
 
 LOCAL_CHAT_LOCK = asyncio.Lock()
 
@@ -541,11 +542,17 @@ async def local_chat(d: LocalChat):
         return JSONResponse({"erreur":"Mode local requis"},status_code=403)
     if d.role not in fleet.LOCAL_MODELS:
         return JSONResponse({"erreur":"Role inconnu"},status_code=400)
-    if LOCAL_CHAT_LOCK.locked():
+    if d.workspace is not None:
+        try: conversations.validate(d.workspace)
+        except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
+    if LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
         return JSONResponse({"erreur":"Moteur occupé"},status_code=429)
     async with LOCAL_CHAT_LOCK:
         try:
-            answer=await asyncio.wait_for(fleet.FLOTTE.call([{"role":"user","content":d.prompt}],role=d.role),timeout=300)
+            messages=conversations.context(d.workspace) if d.workspace else []
+            messages.append({"role":"user","content":d.prompt})
+            answer=await asyncio.wait_for(fleet.FLOTTE.call(messages,role=d.role),timeout=300)
+            if d.workspace: conversations.append(d.workspace,d.prompt,answer)
             return {"answer":answer}
         except Exception:
             return JSONResponse({"erreur":"Moteur local indisponible"},status_code=503)
@@ -630,3 +637,20 @@ async def code_proposal(d: LocalChat):
             return await asyncio.wait_for(code_lab.propose(d.prompt),timeout=300)
         except Exception:
             return JSONResponse({"erreur":"Proposition indisponible"},status_code=503)
+
+@app.get("/api/local/workspaces")
+async def workspace_inventory():
+    return {"workspaces":conversations.inventory()}
+
+@app.get("/api/local/workspaces/{workspace}")
+async def workspace_history(workspace: str):
+    try: return {"turns":conversations.history(workspace)}
+    except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
+
+@app.delete("/api/local/workspaces/{workspace}")
+async def workspace_clear(workspace: str):
+    if LOCAL_CHAT_LOCK.locked():
+        return JSONResponse({"erreur":"Moteur occupé"},status_code=409)
+    try: conversations.clear(workspace)
+    except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
+    return {"ok":True}
