@@ -18,7 +18,7 @@ class ControlContract(unittest.TestCase):
         html=(Path(__file__).resolve().parents[1]/"web/control.html").read_text(encoding="utf-8")
         ids=set(re.findall(r'\bid="([^"]+)"',html))
         targets=set(re.findall(r'href="#([^"]+)"',html))
-        self.assertGreaterEqual(len(targets),19)
+        self.assertGreaterEqual(len(targets),21)
         self.assertFalse(targets-ids)
 
     def test_workspace_controls(self):
@@ -32,3 +32,10 @@ class ControlContract(unittest.TestCase):
         self.assertIn("graphCanvas",html)
         self.assertIn("accepted_only=true",html)
         self.assertIn("e.evidence",html)
+
+    def test_integrated_engines(self):
+        html=(Path(__file__).resolve().parents[1]/"web/control.html").read_text(encoding="utf-8")
+        routes={r.path for r in app.routes}
+        for path in ("/api/local/fusion","/api/local/semantic","/api/local/strategy"):
+            self.assertIn(path,routes)
+            self.assertIn(path,html)
