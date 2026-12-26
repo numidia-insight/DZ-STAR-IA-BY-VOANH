@@ -9,7 +9,7 @@ async def research(question,search=None,call=None):
     search=search or knowledge.search
     call=call or fleet.FLOTTE.call
     docs=await asyncio.wait_for(search(question,limit=12),timeout=150)
-    evidence=[{"id":i+1,"source":d["titre"],"excerpt":d["texte"][:1600]} for i,d in enumerate(docs[:12])]
+    evidence=[{"id":i+1,"source":d["titre"],"chunk_id":d.get("chunk_id"),"retrieval":d.get("retrieval"),"excerpt":d["texte"][:1600]} for i,d in enumerate(docs[:12])]
     if not evidence:
         return {"status":"no_evidence","findings":[],"gaps":["No relevant indexed documents"],"sources":[]}
     prompt={"question":question,"evidence":evidence}
