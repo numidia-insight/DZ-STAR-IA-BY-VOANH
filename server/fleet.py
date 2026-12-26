@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 import httpx
+from . import inference_gate
 
 RPM_WINDOW = 60.0
 REQUEST_TIMEOUT = 120.0
@@ -202,12 +203,14 @@ class Flotte:
                              temperature, role="general") -> tuple[str, bool]:
         http = await self._http()
         if PROVIDER == "ollama":
-            self._reserve_request()
-            response = await http.post("http://127.0.0.1:11434/api/chat",
-                json={"model": model_for(role), "messages": messages, "stream": False,
-                      "options": {"num_predict": min(max_tokens, 8192), "temperature": temperature}})
-            response.raise_for_status()
-            data = response.json()
+            async with inference_gate.gate() as wait:
+                self._reserve_request()
+                response = await http.post("http://127.0.0.1:11434/api/chat",
+                    json={"model": model_for(role), "messages": messages, "stream": False,
+                          "options": {"num_predict": min(max_tokens, 8192), "temperature": temperature}})
+                response.raise_for_status()
+                data = response.json()
+                inference_gate.record(model_for(role),data,wait)
             content = data.get("message", {}).get("content", "")
             if not isinstance(content, str) or not content.strip():
                 raise RuntimeError("Ollama returned no text")
