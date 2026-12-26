@@ -800,3 +800,14 @@ async def local_network_audit():
 async def local_resilience():
     from . import resilience
     return await asyncio.to_thread(resilience.inspect)
+
+
+@app.post("/api/local/semantic")
+async def local_semantic(d: LocalChat):
+    from . import semantic_engine
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        raise HTTPException(409,"Local engine unavailable or busy")
+    async with LOCAL_CHAT_LOCK:
+        try: return await semantic_engine.extract(d.prompt,d.workspace or "default")
+        except ValueError: raise HTTPException(400,"Invalid semantic extraction")
+        except TimeoutError: raise HTTPException(504,"Local extraction timed out")
