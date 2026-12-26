@@ -834,3 +834,28 @@ async def local_strategy(d: StrategicRequest):
     from . import strategy
     try: return await asyncio.to_thread(strategy.analyze,d.criteria,d.alternatives,d.scenarios)
     except (ValueError,TypeError,KeyError,OverflowError): return JSONResponse({"erreur":"Scénarios invalides"},status_code=400)
+
+
+class ProcedureRequest(BaseModel):
+    title: str = Field(min_length=1,max_length=200)
+    body: str = Field(min_length=1,max_length=12000)
+    source: str = Field(min_length=1,max_length=1000)
+    previous: int | None = Field(default=None,gt=0)
+
+@app.get("/api/local/procedures/{workspace}")
+async def procedure_inventory(workspace:str):
+    from . import procedures
+    try: return {"procedures":await asyncio.to_thread(procedures.inventory,workspace)}
+    except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
+
+@app.post("/api/local/procedures/{workspace}")
+async def procedure_propose(workspace:str,d:ProcedureRequest):
+    from . import procedures
+    try: return {"id":await asyncio.to_thread(procedures.propose,workspace,d.title,d.body,d.source,d.previous)}
+    except ValueError: return JSONResponse({"erreur":"Procédure invalide"},status_code=400)
+
+@app.post("/api/local/procedures/{workspace}/{identifier}/review")
+async def procedure_review(workspace:str,identifier:int,d:LearningReview):
+    from . import procedures
+    try: return {"ok":await asyncio.to_thread(procedures.review,workspace,identifier,d.status)}
+    except ValueError: return JSONResponse({"erreur":"Décision invalide"},status_code=400)
