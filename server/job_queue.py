@@ -17,6 +17,7 @@ def connection():
     c.row_factory=sqlite3.Row
     try:
         c.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,kind TEXT,payload TEXT,priority INTEGER,state TEXT,created REAL,updated REAL,result TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS worker_events(seq INTEGER PRIMARY KEY,time REAL,state TEXT,job_id TEXT)")
         c.commit()
         yield c
         c.commit()
@@ -74,3 +75,14 @@ def result(ident):
         r=c.execute("SELECT state,result FROM jobs WHERE id=?",(ident,)).fetchone()
         if r is None: raise ValueError("Unknown job")
         return {"state":r["state"],"result":json.loads(r["result"]) if r["result"] else None}
+
+
+def log_event(state,ident=None):
+    if state not in {"completed","failed","deferred","worker_error","started","stopped"}: return
+    with connection() as c:
+        c.execute("INSERT INTO worker_events(time,state,job_id) VALUES(?,?,?)",(time.time(),state,ident))
+        c.execute("DELETE FROM worker_events WHERE seq NOT IN (SELECT seq FROM worker_events ORDER BY seq DESC LIMIT 1000)")
+
+def event_history():
+    with connection() as c:
+        return [dict(r) for r in c.execute("SELECT time,state,job_id FROM worker_events ORDER BY seq DESC LIMIT 100")]
