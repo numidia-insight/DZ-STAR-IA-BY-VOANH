@@ -822,3 +822,15 @@ async def local_fusion(d: LocalChat):
         try: return await fusion.answer(d.prompt,d.workspace or "default")
         except ValueError: return JSONResponse({"erreur":"Réponse ou requête invalide"},status_code=400)
         except Exception: return JSONResponse({"erreur":"Fusion interrompue"},status_code=503)
+
+
+class StrategicRequest(BaseModel):
+    criteria: list[dict] = Field(min_length=1,max_length=50)
+    alternatives: list[dict] = Field(min_length=1,max_length=200)
+    scenarios: list[dict] = Field(min_length=1,max_length=30)
+
+@app.post("/api/local/strategy")
+async def local_strategy(d: StrategicRequest):
+    from . import strategy
+    try: return await asyncio.to_thread(strategy.analyze,d.criteria,d.alternatives,d.scenarios)
+    except (ValueError,TypeError,KeyError,OverflowError): return JSONResponse({"erreur":"Scénarios invalides"},status_code=400)
