@@ -788,3 +788,8 @@ async def learning_review(workspace:str,example_id:int,d:LearningReview):
         if learning.review(workspace,example_id,d.status): return {"ok":True}
         return JSONResponse({"erreur":"Exemple inconnu"},status_code=404)
     except ValueError: return JSONResponse({"erreur":"Décision invalide"},status_code=400)
+
+@app.get("/api/local/network-audit")
+async def local_network_audit():
+    from . import network_audit
+    return await asyncio.to_thread(network_audit.snapshot)
