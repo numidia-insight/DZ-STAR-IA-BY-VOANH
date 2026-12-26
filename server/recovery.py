@@ -17,7 +17,7 @@ def allowed(name):
     return name in DATABASES or bool(re.fullmatch(r"(?:missions/[a-f0-9]{32}\.json|proposals/[a-f0-9]{64}\.json|exports/[a-f0-9]{32}\.(?:docx|xlsx|pdf|pptx))",name))
 
 def snapshot(destination,root=None):
-    root=Path(root or ROOT)
+    root=Path(root or ROOT).absolute()
     destination=Path(destination)
     manifest={}
     total=0
@@ -49,7 +49,7 @@ def snapshot(destination,root=None):
     return destination
 
 def restore(source,destination):
-    destination=Path(destination)
+    destination=Path(destination).absolute()
     if destination.exists(): raise FileExistsError(destination)
     with zipfile.ZipFile(source) as z:
         entries=z.infolist()
