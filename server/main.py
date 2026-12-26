@@ -16,7 +16,8 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from fastapi.responses import FileResponse
+from . import office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -692,3 +693,24 @@ async def local_research(d: LocalChat):
     async with LOCAL_CHAT_LOCK:
         try: return await deep_research.research(d.prompt)
         except Exception: return JSONResponse({"erreur":"Recherche locale indisponible"},status_code=503)
+
+class OfficeSection(BaseModel):
+    heading: str = Field(max_length=200)
+    body: str = Field(max_length=4000)
+
+class OfficeRequest(BaseModel):
+    format: str = Field(max_length=5)
+    title: str = Field(min_length=1,max_length=200)
+    sections: list[OfficeSection] = Field(min_length=1,max_length=50)
+
+@app.post("/api/local/office")
+async def office_export(d: OfficeRequest):
+    try:
+        return await asyncio.to_thread(office.export,d.format,d.title,[s.model_dump() for s in d.sections])
+    except ValueError:
+        return JSONResponse({"erreur":"Document invalide"},status_code=400)
+
+@app.get("/api/local/office/{name}")
+async def office_download(name: str):
+    try: return FileResponse(office.locate(name),filename=name)
+    except (ValueError,FileNotFoundError): return JSONResponse({"erreur":"Document inconnu"},status_code=404)
