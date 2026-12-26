@@ -7,6 +7,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
 $w = (Resolve-Path -LiteralPath $Wheelhouse).Path
 if (!(Test-Path -LiteralPath $w -PathType Container)) { throw 'Wheelhouse missing.' }
 if (!(Test-Path -LiteralPath 'requirements-windows.lock' -PathType Leaf)) { throw 'Reviewed hash lock missing.' }
+if (Select-String -LiteralPath 'requirements-windows.lock' -Pattern '(?i)(https?://|ftp://|git\+|--index-url|--extra-index-url|--find-links|^\s*-(r|c)\s|^\s*--(requirement|constraint))' -Quiet) { throw 'Remote or nested dependency references are not allowed in offline lock.' }
 if (Test-Path -LiteralPath '.venv') { throw 'Existing environment: use a clean project directory.' }
 py -3.12 -m venv .venv
 if ($LASTEXITCODE -ne 0) { throw 'venv failed' }
