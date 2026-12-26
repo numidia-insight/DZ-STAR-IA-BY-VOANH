@@ -11,6 +11,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 import httpx
+from . import inference_gate
 
 ROOT = Path.home() / "STARTRECK" / "knowledge"
 MODEL = os.environ.get("DZ_STAR_EMBED_MODEL", "bge-m3")
@@ -23,10 +24,11 @@ def connect():
     return db
 
 async def embed(texts):
-    async with httpx.AsyncClient(trust_env=False, timeout=120) as client:
-        r = await client.post("http://127.0.0.1:11434/api/embed", json={"model": MODEL, "input": texts})
-        r.raise_for_status()
-        vectors = r.json()["embeddings"]
+    async with inference_gate.gate():
+        async with httpx.AsyncClient(trust_env=False, timeout=120) as client:
+            r = await client.post("http://127.0.0.1:11434/api/embed", json={"model": MODEL, "input": texts})
+            r.raise_for_status()
+            vectors = r.json()["embeddings"]
     if len(vectors) != len(texts) or any(not v or not all(isinstance(x,(int,float)) and math.isfinite(x) for x in v) for v in vectors):
         raise ValueError("Invalid embeddings")
     return vectors
