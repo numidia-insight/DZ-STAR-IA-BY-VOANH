@@ -859,3 +859,33 @@ async def procedure_review(workspace:str,identifier:int,d:LearningReview):
     from . import procedures
     try: return {"ok":await asyncio.to_thread(procedures.review,workspace,identifier,d.status)}
     except ValueError: return JSONResponse({"erreur":"Décision invalide"},status_code=400)
+
+
+@app.post("/api/local/documents/{workspace}")
+async def document_import(workspace:str,request:Request,name:str):
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur local indisponible ou occupé"},status_code=409)
+    if request.headers.get("content-type")!="application/octet-stream":
+        return JSONResponse({"erreur":"Format de transfert invalide"},status_code=415)
+    async with LOCAL_CHAT_LOCK:
+        try:
+            raw=bytearray()
+            async with asyncio.timeout(30):
+                async for part in request.stream():
+                    if len(raw)+len(part)>knowledge.MAX_BYTES:
+                        return JSONResponse({"erreur":"Document trop volumineux"},status_code=413)
+                    raw.extend(part)
+            count=await asyncio.wait_for(knowledge.ingest_bytes(name,bytes(raw),workspace),300)
+            return {"chunks":count}
+        except Exception: return JSONResponse({"erreur":"Importation locale impossible"},status_code=400)
+
+class DocumentRemoval(BaseModel):
+    source: str = Field(min_length=1,max_length=300)
+
+@app.post("/api/local/documents/{workspace}/remove")
+async def document_remove(workspace:str,d:DocumentRemoval):
+    if LOCAL_CHAT_LOCK.locked():
+        return JSONResponse({"erreur":"Moteur occupé"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try: return {"removed":await asyncio.to_thread(knowledge.remove,d.source,workspace)}
+        except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
