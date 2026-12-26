@@ -5,3 +5,6 @@ Run INSTALL-SECURE.ps1 with the reviewed Windows dependency lock, install truste
 Run .venv/Scripts/python.exe -m server.doctor to inspect local resources and missing models. Password status reflects the current process environment only. The diagnostic does not download anything.
 
 Release gates still required: actual Windows browser smoke tests, real Ollama inference and embedding tests, offline firewall qualification, reviewed dependency lock, end-to-end media tests, backup restore verification, license review, and explicit merge approval. Scheduled tasks and media engines require separate operator configuration. No automatic self-modification or VM execution is provided.
+
+## Live local qualification
+With Ollama running, all configured models installed and web research disabled, run `.venv/Scripts/python.exe -m server.qualification` from the repository. It checks each distinct configured text model with a fixed prompt and tests real local embeddings. A nonzero exit indicates failure. This does not certify network isolation, browser operation, model intelligence or production readiness. Run on the actual target machine with external network access blocked by the operator.
