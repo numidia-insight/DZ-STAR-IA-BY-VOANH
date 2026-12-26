@@ -3,7 +3,7 @@ import argparse
 import ast
 import asyncio
 import json
-from . import fleet
+from . import fleet, sandbox_review
 
 async def propose(task):
     if fleet.PROVIDER != "ollama":
@@ -25,7 +25,8 @@ async def propose(task):
             syntax="valid"
         except SyntaxError:
             syntax="invalid"
-        return {"code":code,"explanation":str(result.get("explanation",""))[:8000],"syntax":syntax,"executed":False}
+        proposal=sandbox_review.archive(code,result.get("explanation",""))
+        return {"code":code,"explanation":proposal["explanation"],"syntax":syntax,"executed":False,"id":proposal["id"],"review":proposal["review"]}
     finally:
         if f.client is not None:
             await f.client.aclose()
