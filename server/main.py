@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fastapi.responses import FileResponse
-from . import router, inference_gate, model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import collective, router, inference_gate, model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -752,3 +752,13 @@ async def local_models():
 @app.get("/api/local/performance")
 async def local_performance():
     return {"samples":inference_gate.metrics(),"scope":"current server process"}
+
+@app.post("/api/local/collective")
+async def local_collective(d: LocalChat):
+    if fleet.PROVIDER!="ollama":
+        return JSONResponse({"erreur":"Mode local requis"},status_code=403)
+    if LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur occupé"},status_code=429)
+    async with LOCAL_CHAT_LOCK:
+        try: return await collective.deliberate(d.prompt)
+        except Exception: return JSONResponse({"erreur":"Délibération interrompue"},status_code=503)
