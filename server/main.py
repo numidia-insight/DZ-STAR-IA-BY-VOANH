@@ -953,10 +953,10 @@ async def studio_generate(d:StudioGenerate):
 @app.get("/api/local/studio/output/{name}")
 async def studio_output(name:str):
     import re
-    if not re.fullmatch(r"[a-f0-9]{32}\.(wav|png)",name): return JSONResponse({"erreur":"Fichier invalide"},status_code=404)
+    if not re.fullmatch(r"[a-f0-9]{32}\.(wav|png|mp4)",name): return JSONResponse({"erreur":"Fichier invalide"},status_code=404)
     path=STUDIO_OUTPUT/name
     if path.is_symlink() or not path.is_file(): return JSONResponse({"erreur":"Fichier introuvable"},status_code=404)
-    return FileResponse(path,media_type="audio/wav" if name.endswith(".wav") else "image/png",filename=name)
+    return FileResponse(path,media_type={".wav":"audio/wav",".png":"image/png",".mp4":"video/mp4"}[path.suffix],filename=name)
 
 
 class EditorialRequest(BaseModel):
@@ -984,3 +984,35 @@ async def local_fact_check(d:LocalChat):
         try: return await fact_check.assess(d.prompt,d.workspace or "default")
         except ValueError: return JSONResponse({"erreur":"Affirmation ou analyse invalide"},status_code=400)
         except Exception: return JSONResponse({"erreur":"Analyse interrompue"},status_code=503)
+
+
+@app.post("/api/local/studio/video")
+async def studio_video(request:Request,mode:str,name:str):
+    import tempfile,uuid
+    from . import video_engine
+    suffix=Path(name).suffix.lower()
+    if mode not in {"audio","video"} or suffix not in video_engine.FORMATS:
+        return JSONResponse({"erreur":"Format invalide"},status_code=400)
+    if request.headers.get("content-type")!="application/octet-stream":
+        return JSONResponse({"erreur":"Transfert invalide"},status_code=415)
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        STUDIO_OUTPUT.mkdir(parents=True,exist_ok=True)
+        output=STUDIO_OUTPUT/(uuid.uuid4().hex+(".wav" if mode=="audio" else ".mp4"))
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                source=Path(directory)/("input"+suffix)
+                size=0
+                with source.open("xb") as target:
+                    async with asyncio.timeout(180):
+                        async for part in request.stream():
+                            size+=len(part)
+                            if size>video_engine.MAX_INPUT:
+                                return JSONResponse({"erreur":"Fichier trop volumineux"},status_code=413)
+                            target.write(part)
+                await video_engine.convert(source,output,mode)
+            return {"name":output.name,"bytes":output.stat().st_size,"url":"/api/local/studio/output/"+output.name}
+        except Exception:
+            output.unlink(missing_ok=True)
+            return JSONResponse({"erreur":"Conversion locale impossible"},status_code=400)
