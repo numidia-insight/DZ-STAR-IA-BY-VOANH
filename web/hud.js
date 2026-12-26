@@ -144,8 +144,8 @@ function afficherFlotte(cles) {
       <strong>${esc(cle.label)}</strong><br>${esc(cle.rpm_utilise)}/${esc(cle.rpm)} rpm · ${esc(cle.en_vol)} en vol · ${esc(cle.appels)} appels
     </div>`).join("") || '<p class="muted">Aucune clé active.</p>';
   if (state.clesArmees) {
-    mode("CLÉS ENREGISTRÉES");
-    $("#cles-etat").textContent = `${cles.length} clé(s) Agnes enregistrée(s) sur cette machine.`;
+    mode("CLÉS ACTIVES");
+    $("#cles-etat").textContent = `${cles.length} clé(s) Agnes active(s) pour cette session.`;
     $("#cles-etat").className = "form-note success";
     $("#armer").textContent = "CONTINUER";
   }
@@ -297,7 +297,7 @@ async function armer() {
     if (!response.ok) throw new Error(data.erreur || "Clés refusées");
     $("#cles").value = "";
     afficherFlotte(data.stats);
-    $("#cles-etat").textContent = `${data.cles} clé(s) enregistrée(s) localement. La production réelle commencera avec la mission.`;
+    $("#cles-etat").textContent = `${data.cles} clé(s) active(s) pour cette session. La production réelle commencera avec la mission.`;
     $("#cles-etat").className = "form-note success";
     await delai(450);
     frame("frame-prenom");

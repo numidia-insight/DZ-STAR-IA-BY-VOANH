@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import agents, fleet, leecher, medias, memoire as memoire_store, scenes
+from . import agents, fleet, knowledge, leecher, medias, memoire as memoire_store, scenes
 
 ARCHIVE_DIR = Path.home() / "STARTRECK"
 ARCHIVE = ARCHIVE_DIR / "missions.json"
@@ -248,8 +248,8 @@ class Maitre:
         await self._publier(mission, {"type": "dialogue", "agent": "IA FEMME" if voix == "F" else "IA HOMME", "voix": voix, "texte": phrase})
         await self._publier(mission, {"type": "tts", "texte": phrase, "voix": voix})
 
-    async def _llm(self, mission: Mission, prompt: str, max_tokens: int = 2400, temperature: float = 0.7):
-        reponse = await fleet.FLOTTE.call([{"role": "user", "content": prompt}], max_tokens, temperature)
+    async def _llm(self, mission: Mission, prompt: str, max_tokens: int = 2400, temperature: float = 0.7, role: str = "reasoning"):
+        reponse = await fleet.FLOTTE.call([{"role": "user", "content": prompt}], max_tokens, temperature, role=role)
         await self._publier(mission, {"type": "flotte", "cles": fleet.FLOTTE.stats()})
         return fleet.extraire_json(reponse), reponse
 
@@ -292,6 +292,10 @@ class Maitre:
         async def publier(ev: dict) -> None:
             await self._publier(mission, ev)
 
+        if fleet.PROVIDER == "ollama" and not fleet.WEB_RESEARCH:
+            mission.docs = await knowledge.search(mission.question)
+            await self._publier(mission, {"type": "recherche_finie", "total": len(mission.docs), "medias": 0, "classes": 0})
+            return
         resultats = await asyncio.gather(
             leecher.moissonner(mission.question, [], publier),
             medias.rechercher(mission.question, publier),
@@ -320,7 +324,7 @@ class Maitre:
         agent_par_nom = {a.get("nom", ""): a for a in plan.get("agents", [])}
         contrat = contrat_texte(mission.contrat)
         resumes: list[str] = []
-        sem = asyncio.Semaphore(max(2, min(24, len(fleet.FLOTTE.cles) * fleet.PARALLEL_PAR_CLE)))
+        sem = asyncio.Semaphore(1 if fleet.PROVIDER == "ollama" else max(2, min(24, len(fleet.FLOTTE.cles) * fleet.PARALLEL_PAR_CLE)))
 
         def expert_de(part: dict) -> dict:
             expert = dict(agent_par_nom.get(part.get("agent", "")) or {})
@@ -350,7 +354,7 @@ class Maitre:
                         memoire=mission.memoire or "(aucune réécriture)",
                         n=part["n"], titre=part["titre"], angle_section=part.get("angle") or part["titre"], min_mots=350,
                     ),
-                }], 3000, 0.8)
+                }], 3000, 0.8, role="writing")
                 texte = brut.strip()
                 resumes.append(f"§{part['n']} {part['titre']} : {texte[:300]}")
                 mission.sections.append({"n": part["n"], "titre": part["titre"], "agent": expert["nom"], "texte": texte, "mots": len(texte.split())})
@@ -364,7 +368,7 @@ class Maitre:
         mission.phase = mission.statut = "comité"
         contrat = contrat_texte(mission.contrat)
         for section in mission.sections:
-            data, _ = await self._llm(mission, agents.CRITIQUE.format(contrat=contrat, titre=section["titre"], texte=section["texte"][:6000]), 500, 0.2)
+            data, _ = await self._llm(mission, agents.CRITIQUE.format(contrat=contrat, titre=section["titre"], texte=section["texte"][:6000]), 500, 0.2, role="review")
             section["score"] = float(data.get("score", 7)) if isinstance(data, dict) else 7.0
             section["note"] = str(data.get("note", ""))[:300] if isinstance(data, dict) else ""
             await self._publier(mission, {"type": "note", "section": section["n"], "score": section["score"], "note": section["note"]})
@@ -376,7 +380,7 @@ class Maitre:
                     domaine=section["agent"], titre=section["titre"], contrat=contrat,
                     charte=agents.CHARTE_ALGERIENNE, note=section["note"], texte=section["texte"][:6000], min_mots=350,
                 ),
-            }], 3000, 0.8)
+            }], 3000, 0.8, role="writing")
             section["texte"] = brut.strip()
             section["mots"] = len(section["texte"].split())
             section["score"] = None
