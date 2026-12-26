@@ -10,7 +10,7 @@ from contextlib import closing
 from . import autonomy, fleet, mission_store
 
 ROOT=Path.home()/"STARTRECK"/"automation"
-CADENCE={"daily":86400,"weekly":604800,"monthly":2592000}
+CADENCE={"daily":86400,"weekly":604800,"every30days":2592000}
 
 def connect():
     ROOT.mkdir(parents=True,exist_ok=True)
@@ -34,6 +34,11 @@ def inventory():
 def disable(mid):
     with closing(connect()) as db, db:
         db.execute("UPDATE jobs SET enabled=0 WHERE id=?",(mid,))
+
+def recover():
+    """Operator only: use after confirming no scheduler process is active."""
+    with closing(connect()) as db, db:
+        db.execute("UPDATE jobs SET status='interrupted' WHERE status='running'")
 
 def claim(now):
     with closing(connect()) as db, db:
@@ -64,10 +69,11 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest="cmd",required=True)
     a=sub.add_parser("add");a.add_argument("goal");a.add_argument("cadence",choices=CADENCE)
-    sub.add_parser("list");sub.add_parser("tick")
+    sub.add_parser("list");sub.add_parser("tick");sub.add_parser("recover")
     a=sub.add_parser("disable");a.add_argument("id")
     args=p.parse_args()
     if args.cmd=="add": print(add(args.goal,args.cadence))
     elif args.cmd=="list": print(json.dumps(inventory(),ensure_ascii=False,indent=2))
     elif args.cmd=="disable": disable(args.id)
+    elif args.cmd=="recover": recover()
     else: print(asyncio.run(tick()))
