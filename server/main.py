@@ -794,3 +794,9 @@ async def learning_review(workspace:str,example_id:int,d:LearningReview):
 async def local_network_audit():
     from . import network_audit
     return await asyncio.to_thread(network_audit.snapshot)
+
+
+@app.get("/api/local/resilience")
+async def local_resilience():
+    from . import resilience
+    return await asyncio.to_thread(resilience.inspect)
