@@ -41,3 +41,20 @@ def inventory():
     with closing(connect()) as db:
         db.row_factory=sqlite3.Row
         return [dict(r) for r in db.execute("SELECT * FROM candidates ORDER BY id DESC LIMIT 100")]
+
+if __name__=="__main__":
+    import argparse
+    import json
+    p=argparse.ArgumentParser()
+    sub=p.add_subparsers(dest="op",required=True)
+    a=sub.add_parser("register")
+    for field in ("name","base_model","artifact","dataset_digest"): a.add_argument(field)
+    a=sub.add_parser("review")
+    a.add_argument("id",type=int)
+    a.add_argument("status",choices=["qualified","rejected","revoked"])
+    a.add_argument("notes")
+    sub.add_parser("list")
+    args=p.parse_args()
+    if args.op=="register": print(register(args.name,args.base_model,args.artifact,args.dataset_digest))
+    elif args.op=="review": review(args.id,args.status,args.notes)
+    else: print(json.dumps(inventory(),ensure_ascii=False,indent=2))
