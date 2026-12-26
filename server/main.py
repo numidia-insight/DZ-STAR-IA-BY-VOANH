@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -600,3 +600,33 @@ async def record_feedback(d: HumanFeedback):
         return {"id":evaluation.feedback(d.prompt,d.answer,d.correction)}
     except ValueError:
         return JSONResponse({"erreur":"Correction invalide"},status_code=400)
+
+@app.get("/api/local/automation")
+async def automation_inventory():
+    return {"jobs":scheduler.inventory()}
+
+class ScheduleRequest(BaseModel):
+    goal: str = Field(min_length=1,max_length=12000)
+    cadence: str = Field(max_length=20)
+
+@app.post("/api/local/automation")
+async def automation_add(d: ScheduleRequest):
+    try:
+        return {"id":scheduler.add(d.goal,d.cadence)}
+    except ValueError:
+        return JSONResponse({"erreur":"Programmation invalide"},status_code=400)
+
+@app.post("/api/local/automation/{mid}/disable")
+async def automation_disable(mid: str):
+    scheduler.disable(mid)
+    return {"ok":True}
+
+@app.post("/api/local/code")
+async def code_proposal(d: LocalChat):
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try:
+            return await asyncio.wait_for(code_lab.propose(d.prompt),timeout=300)
+        except Exception:
+            return JSONResponse({"erreur":"Proposition indisponible"},status_code=503)
