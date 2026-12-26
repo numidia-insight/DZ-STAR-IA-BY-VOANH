@@ -13,8 +13,11 @@ DATABASES={"model_registry/registry.sqlite","learning/examples.sqlite","knowledg
 LIMIT=128*1024*1024
 MAX_FILES=2000
 
+def is_database(name):
+    return name in DATABASES or bool(re.fullmatch(r"knowledge/workspace-(?:[a-f0-9]{2}){1,64}\.sqlite",name))
+
 def allowed(name):
-    return name in DATABASES or bool(re.fullmatch(r"(?:missions/[a-f0-9]{32}\.json|proposals/[a-f0-9]{64}\.json|exports/[a-f0-9]{32}\.(?:docx|xlsx|pdf|pptx))",name))
+    return is_database(name) or bool(re.fullmatch(r"(?:missions/[a-f0-9]{32}\.json|proposals/[a-f0-9]{64}\.json|exports/[a-f0-9]{32}\.(?:docx|xlsx|pdf|pptx))",name))
 
 def snapshot(destination,root=None):
     root=Path(root or ROOT).absolute()
@@ -24,13 +27,14 @@ def snapshot(destination,root=None):
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(Path(tmp)/"snapshot.zip","w",compression=zipfile.ZIP_DEFLATED) as z:
             candidates=[root/n for n in sorted(DATABASES)]
+            candidates.extend((root/"knowledge").glob("workspace-*.sqlite"))
             for folder in ("missions","proposals","exports"):
                 candidates.extend((root/folder).glob("*"))
             for p in candidates:
                 name=p.relative_to(root).as_posix()
                 if not allowed(name) or not p.is_file() or p.is_symlink() or p.parent.is_symlink(): continue
                 if len(manifest)>=MAX_FILES: raise ValueError("Too many files")
-                if name in DATABASES:
+                if is_database(name):
                     copy=Path(tmp)/"db.sqlite"
                     with closing(sqlite3.connect(p.as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(copy)) as dst:
                         src.backup(dst)
@@ -68,7 +72,7 @@ def restore(source,destination):
                 p=stage/name
                 p.parent.mkdir(parents=True,exist_ok=True)
                 p.write_bytes(data)
-                if name in DATABASES:
+                if is_database(name):
                     with closing(sqlite3.connect(p.as_uri()+"?mode=ro",uri=True)) as db:
                         if db.execute("PRAGMA quick_check").fetchall()!=[("ok",)]: raise ValueError("Invalid database")
             # Reserve destination exclusively; never replace an existing directory.
