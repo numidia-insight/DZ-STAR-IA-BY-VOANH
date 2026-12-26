@@ -889,3 +889,68 @@ async def document_remove(workspace:str,d:DocumentRemoval):
     async with LOCAL_CHAT_LOCK:
         try: return {"removed":await asyncio.to_thread(knowledge.remove,d.source,workspace)}
         except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
+
+
+@app.post("/api/local/studio/extract")
+async def studio_extract(request:Request,mode:str,language:str,name:str):
+    import tempfile
+    from . import studio
+    suffix=Path(name).suffix.lower()
+    allowed={"ocr":{".png",".jpg",".jpeg",".tif",".tiff"},"transcribe":{".wav"}}
+    if mode not in allowed or suffix not in allowed[mode]:
+        return JSONResponse({"erreur":"Format invalide"},status_code=400)
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    if request.headers.get("content-type")!="application/octet-stream":
+        return JSONResponse({"erreur":"Transfert invalide"},status_code=415)
+    limit=(20 if mode=="ocr" else 200)*1024*1024
+    async with LOCAL_CHAT_LOCK:
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                path=Path(directory)/("input"+suffix)
+                size=0
+                with path.open("xb") as target:
+                    async with asyncio.timeout(120):
+                        async for part in request.stream():
+                            size+=len(part)
+                            if size>limit: return JSONResponse({"erreur":"Fichier trop volumineux"},status_code=413)
+                            target.write(part)
+                result=await (studio.ocr(path,language) if mode=="ocr" else studio.transcribe(path,language))
+                return {"text":result,"mode":mode}
+        except Exception: return JSONResponse({"erreur":"Traitement local impossible; vérifier le moteur et le fichier"},status_code=400)
+
+class StudioGenerate(BaseModel):
+    mode: str = Field(max_length=10)
+    text: str = Field(min_length=1,max_length=12000)
+    width: int = 768
+    height: int = 768
+
+STUDIO_OUTPUT=Path.home()/"STARTRECK"/"studio_exports"
+
+@app.post("/api/local/studio/generate")
+async def studio_generate(d:StudioGenerate):
+    import uuid
+    from . import studio,local_images
+    if d.mode not in {"voice","image"}: return JSONResponse({"erreur":"Mode invalide"},status_code=400)
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        STUDIO_OUTPUT.mkdir(parents=True,exist_ok=True)
+        name=uuid.uuid4().hex+(".wav" if d.mode=="voice" else ".png")
+        path=STUDIO_OUTPUT/name
+        try:
+            if d.mode=="voice": await studio.speak(d.text,path)
+            else: await local_images.generate(d.text,path,d.width,d.height)
+            if path.stat().st_size>200*1024*1024: raise ValueError("Output too large")
+            return {"name":name,"bytes":path.stat().st_size,"url":"/api/local/studio/output/"+name}
+        except Exception:
+            path.unlink(missing_ok=True)
+            return JSONResponse({"erreur":"Génération locale impossible"},status_code=400)
+
+@app.get("/api/local/studio/output/{name}")
+async def studio_output(name:str):
+    import re
+    if not re.fullmatch(r"[a-f0-9]{32}\.(wav|png)",name): return JSONResponse({"erreur":"Fichier invalide"},status_code=404)
+    path=STUDIO_OUTPUT/name
+    if path.is_symlink() or not path.is_file(): return JSONResponse({"erreur":"Fichier introuvable"},status_code=404)
+    return FileResponse(path,media_type="audio/wav" if name.endswith(".wav") else "image/png",filename=name)
