@@ -19,9 +19,15 @@ ROOT = Path.home() / "STARTRECK" / "knowledge"
 MODEL = os.environ.get("DZ_STAR_EMBED_MODEL", "bge-m3")
 MAX_BYTES = 2 * 1024 * 1024
 
-def connect():
+def database(workspace="default"):
+    if not isinstance(workspace,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",workspace):
+        raise ValueError("Invalid workspace")
+    return ROOT / ("index.sqlite" if workspace=="default" else "workspace-"+workspace.encode("ascii").hex()+".sqlite")
+
+def connect(workspace="default"):
+    path=database(workspace)
     ROOT.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(ROOT / "index.sqlite")
+    db = sqlite3.connect(path)
     db.execute("CREATE TABLE IF NOT EXISTS chunks (id TEXT PRIMARY KEY, source TEXT, body TEXT, model TEXT, vector TEXT)")
     return db
 
@@ -76,7 +82,8 @@ def extract(raw, suffix):
                 selected.extend(node.text for node in root.iter() if node.tag.rsplit("}",1)[-1] in {"t","v"} and node.text)
         return "\n".join(selected)[:MAX_BYTES]
 
-async def ingest(path):
+async def ingest(path, workspace="default"):
+    database(workspace)
     path = Path(path)
     if path.suffix.lower() not in {".txt", ".md", ".csv", ".json", ".docx", ".xlsx", ".pptx", ".pdf"}:
         raise ValueError("Unsupported document format")
@@ -89,7 +96,7 @@ async def ingest(path):
     for i in range(0,len(parts),16):
         batch = parts[i:i+16]
         vectors = await embed(batch)
-        with closing(connect()) as db, db:
+        with closing(connect(workspace)) as db, db:
             db.executemany("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?)",
                 [(MODEL+":"+source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors))])
     return len(parts)
@@ -114,24 +121,24 @@ def rank_hybrid(question,q,rows,limit=6):
     ranked.sort(key=lambda x:(-x[0],x[1]))
     return [{"titre":s,"texte":t,"moteur":"local","score_source":round(score,3),"chunk_id":cid,"semantic_score":round(sem,3) if q is not None else None,"lexical_score":round(lex,3),"retrieval":"hybrid" if q is not None else "lexical"} for score,cid,s,t,sem,lex in ranked[:max(1,min(limit,12))]]
 
-async def search(question, limit=6):
-    if not (ROOT / "index.sqlite").exists(): return []
+async def search(question, limit=6, workspace="default"):
+    if not database(workspace).exists(): return []
     try:
         q = (await embed([question[:8000]]))[0]
     except (httpx.HTTPError,ValueError,TimeoutError):
         q = None
-    with closing(connect()) as db, db:
+    with closing(connect(workspace)) as db, db:
         rows = db.execute("SELECT id,source,body,vector FROM chunks WHERE model=? ORDER BY id LIMIT 20000",(MODEL,)).fetchall()
     return rank_hybrid(question,q,rows,limit)
 
-def sources():
-    if not (ROOT / "index.sqlite").exists(): return []
-    with closing(connect()) as db, db:
+def sources(workspace="default"):
+    if not database(workspace).exists(): return []
+    with closing(connect(workspace)) as db, db:
         return db.execute("SELECT source,model,count(*) FROM chunks GROUP BY source,model ORDER BY source").fetchall()
 
-def remove(source):
-    if not (ROOT / "index.sqlite").exists(): return 0
-    with closing(connect()) as db, db:
+def remove(source, workspace="default"):
+    if not database(workspace).exists(): return 0
+    with closing(connect(workspace)) as db, db:
         db.execute("PRAGMA secure_delete=ON")
         return db.execute("DELETE FROM chunks WHERE source=?", (source,)).rowcount
 
@@ -140,10 +147,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="*")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--workspace",default="default")
     parser.add_argument("--remove")
     args = parser.parse_args()
     if args.list:
-        for row in sources(): print(*row, sep=" | ")
-    if args.remove: print(remove(args.remove), "chunks removed")
+        for row in sources(args.workspace): print(*row, sep=" | ")
+    if args.remove: print(remove(args.remove,args.workspace), "chunks removed")
     for path in args.files:
-        print(path, asyncio.run(ingest(path)), "chunks")
+        print(path, asyncio.run(ingest(path,args.workspace)), "chunks")
