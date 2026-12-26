@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from fastapi.responses import FileResponse
-from . import analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -723,3 +723,23 @@ class AnalyticsRequest(BaseModel):
 async def local_analytics(d: AnalyticsRequest):
     try: return await asyncio.to_thread(analytics.profile,d.csv,d.delimiter)
     except (ValueError,analytics.csv.Error): return JSONResponse({"erreur":"CSV invalide"},status_code=400)
+
+class DecisionCriterion(BaseModel):
+    name: str = Field(min_length=1,max_length=200)
+    weight: float = Field(ge=0,le=1000000)
+    direction: str = Field(max_length=10)
+
+class DecisionAlternative(BaseModel):
+    name: str = Field(min_length=1,max_length=200)
+    values: dict[str,float] = Field(max_length=50)
+
+class DecisionRequest(BaseModel):
+    criteria: list[DecisionCriterion] = Field(min_length=1,max_length=50)
+    alternatives: list[DecisionAlternative] = Field(min_length=1,max_length=1000)
+
+@app.post("/api/local/decision")
+async def local_decision(d: DecisionRequest):
+    try:
+        return await asyncio.to_thread(decision.rank,[x.model_dump() for x in d.criteria],[x.model_dump() for x in d.alternatives])
+    except (ValueError,KeyError,TypeError,OverflowError):
+        return JSONResponse({"erreur":"Critères ou valeurs invalides"},status_code=400)
