@@ -3,10 +3,13 @@ import asyncio
 import json
 from . import fleet, knowledge
 
-async def research(question,search=None,call=None):
+async def research(question,search=None,call=None,workspace="default"):
     if fleet.PROVIDER!="ollama": raise RuntimeError("Local provider required")
     if not question.strip() or len(question)>12000: raise ValueError("Invalid question")
-    search=search or knowledge.search
+    knowledge.database(workspace)
+    if search is None:
+        async def search(question,limit):
+            return await knowledge.search(question,limit,workspace=workspace)
     call=call or fleet.FLOTTE.call
     docs=await asyncio.wait_for(search(question,limit=12),timeout=150)
     evidence=[{"id":i+1,"source":d["titre"],"chunk_id":d.get("chunk_id"),"retrieval":d.get("retrieval"),"excerpt":d["texte"][:1600]} for i,d in enumerate(docs[:12])]
