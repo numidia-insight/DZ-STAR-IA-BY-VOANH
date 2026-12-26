@@ -18,7 +18,7 @@ class ControlContract(unittest.TestCase):
         html=(Path(__file__).resolve().parents[1]/"web/control.html").read_text(encoding="utf-8")
         ids=set(re.findall(r'\bid="([^"]+)"',html))
         targets=set(re.findall(r'href="#([^"]+)"',html))
-        self.assertGreaterEqual(len(targets),18)
+        self.assertGreaterEqual(len(targets),19)
         self.assertFalse(targets-ids)
 
     def test_workspace_controls(self):
@@ -26,3 +26,9 @@ class ControlContract(unittest.TestCase):
         self.assertIn("/api/local/sources?workspace=",html)
         self.assertIn("prompt:el('researchQuestion').value,workspace:",html)
         self.assertIn("refreshSecurity",html)
+
+    def test_graph_panel(self):
+        html=(Path(__file__).resolve().parents[1]/"web/control.html").read_text(encoding="utf-8")
+        self.assertIn("graphCanvas",html)
+        self.assertIn("accepted_only=true",html)
+        self.assertIn("e.evidence",html)
