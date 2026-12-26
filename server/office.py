@@ -4,7 +4,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT=Path.home()/"STARTRECK"/"exports"
-FORMATS={"docx","xlsx","pptx","pdf"}
+FORMATS={"docx","xlsx"}
 
 def clean(value,limit=4000):
     if not isinstance(value,str) or len(value)>limit:
@@ -43,29 +43,6 @@ def export(fmt,title,sections):
             s.column_dimensions["B"].width=100
             s.freeze_panes="A3"
             w.save(path)
-        elif fmt=="pptx":
-            from pptx import Presentation
-            from pptx.util import Pt
-            p=Presentation()
-            slide=p.slides.add_slide(p.slide_layouts[0])
-            slide.shapes.title.text=title
-            for h,b in data:
-                for i in range(0,max(1,len(b)),600):
-                    slide=p.slides.add_slide(p.slide_layouts[1])
-                    slide.shapes.title.text=h
-                    tf=slide.placeholders[1].text_frame
-                    tf.word_wrap=True
-                    tf.text=b[i:i+600]
-                    for para in tf.paragraphs: para.font.size=Pt(18)
-            p.save(path)
-        else:
-            from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer
-            from reportlab.lib.styles import getSampleStyleSheet
-            styles=getSampleStyleSheet()
-            story=[Paragraph(escape(title),styles["Title"])]
-            for h,b in data:
-                story.extend([Paragraph(escape(h),styles["Heading2"]),Paragraph(escape(b).replace("\n","<br/>"),styles["BodyText"]),Spacer(1,12)])
-            SimpleDocTemplate(str(path)).build(story)
     except Exception:
         path.unlink(missing_ok=True)
         raise
@@ -73,7 +50,7 @@ def export(fmt,title,sections):
 
 def locate(name):
     import re
-    if not re.fullmatch(r"[a-f0-9]{32}\.(docx|xlsx|pptx|pdf)",name): raise ValueError("Invalid export ID")
+    if not re.fullmatch(r"[a-f0-9]{32}\.(docx|xlsx)",name): raise ValueError("Invalid export ID")
     p=ROOT/name
     if not p.is_file() or p.is_symlink(): raise FileNotFoundError(name)
     return p
