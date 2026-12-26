@@ -39,3 +39,11 @@ class ControlContract(unittest.TestCase):
         for path in ("/api/local/fusion","/api/local/semantic","/api/local/strategy"):
             self.assertIn(path,routes)
             self.assertIn(path,html)
+
+
+    def test_command_center(self):
+        html=(Path(__file__).resolve().parents[1]/"web/control.html").read_text(encoding="utf-8")
+        routes={r.path for r in app.routes}
+        for path in ("/api/local/jobs","/api/local/jobs/run-one","/api/local/continuous","/api/local/continuous/start","/api/local/continuous/stop","/api/local/studio/video","/api/local/editorial","/api/local/fact-check"):
+            self.assertIn(path,routes)
+        self.assertIn('<section id="jobsPanel">',html)
