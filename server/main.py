@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -654,3 +654,33 @@ async def workspace_clear(workspace: str):
     try: conversations.clear(workspace)
     except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
     return {"ok":True}
+
+class GraphRelation(BaseModel):
+    subject: str = Field(min_length=1,max_length=2000)
+    predicate: str = Field(min_length=1,max_length=2000)
+    object: str = Field(min_length=1,max_length=2000)
+    source: str = Field(min_length=1,max_length=2000)
+    evidence: str = Field(min_length=1,max_length=2000)
+
+class GraphDecision(BaseModel):
+    decision: str = Field(max_length=20)
+
+@app.get("/api/local/graph/{workspace}")
+async def graph_search(workspace: str, term: str="", accepted_only: bool=True):
+    try: return {"edges":knowledge_graph.search(workspace,term,accepted_only)}
+    except ValueError: return JSONResponse({"erreur":"Recherche invalide"},status_code=400)
+
+@app.post("/api/local/graph/{workspace}")
+async def graph_propose(workspace: str,d: GraphRelation):
+    try: return {"id":knowledge_graph.propose(workspace,d.subject,d.predicate,d.object,d.source,d.evidence)}
+    except ValueError: return JSONResponse({"erreur":"Relation invalide"},status_code=400)
+
+@app.post("/api/local/graph/{workspace}/{edge_id}/review")
+async def graph_review(workspace: str,edge_id: int,d: GraphDecision):
+    try: return {"ok":knowledge_graph.review(workspace,edge_id,d.decision)}
+    except ValueError: return JSONResponse({"erreur":"Décision invalide"},status_code=400)
+
+@app.delete("/api/local/graph/{workspace}/{edge_id}")
+async def graph_remove(workspace: str,edge_id: int):
+    try: return {"ok":knowledge_graph.remove(workspace,edge_id)}
+    except ValueError: return JSONResponse({"erreur":"Espace invalide"},status_code=400)
