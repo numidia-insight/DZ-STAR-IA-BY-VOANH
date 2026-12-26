@@ -16,7 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
+from . import evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="NUMIDIA AI", docs_url=None, redoc_url=None, openapi_url=None)
@@ -584,3 +584,19 @@ async def resume_mission(mid: str):
 @app.get("/api/local/resources")
 async def local_resources():
     return await asyncio.to_thread(monitor.snapshot)
+
+class HumanFeedback(BaseModel):
+    prompt: str = Field(min_length=1,max_length=12000)
+    answer: str = Field(min_length=1,max_length=12000)
+    correction: str = Field(min_length=1,max_length=12000)
+
+@app.get("/api/local/evaluation")
+async def evaluation_history():
+    return {"runs":evaluation.history()}
+
+@app.post("/api/local/feedback")
+async def record_feedback(d: HumanFeedback):
+    try:
+        return {"id":evaluation.feedback(d.prompt,d.answer,d.correction)}
+    except ValueError:
+        return JSONResponse({"erreur":"Correction invalide"},status_code=400)
