@@ -2,6 +2,7 @@
 import sqlite3
 import re
 import time
+import unicodedata
 from pathlib import Path
 from contextlib import closing
 from . import conversations
@@ -32,6 +33,9 @@ def inventory(workspace):
         db.row_factory=sqlite3.Row
         return [dict(r) for r in db.execute("SELECT * FROM examples WHERE workspace=? ORDER BY id DESC LIMIT 100",(workspace,))]
 
+def normalized(text):
+    return " ".join(unicodedata.normalize("NFKC",text).casefold().split())
+
 def relevant(workspace,prompt):
     if not workspace: return []
     conversations.validate(workspace)
@@ -39,8 +43,15 @@ def relevant(workspace,prompt):
     if not terms: return []
     with closing(connect()) as db:
         rows=db.execute("SELECT id,prompt,correction FROM examples WHERE workspace=? AND status='accepted' ORDER BY id DESC LIMIT 500",(workspace,)).fetchall()
-    scored=[]
+    groups={}
     for i,p,c in rows:
+        groups.setdefault(normalized(p),set()).add(normalized(c))
+    scored=[]
+    seen=set()
+    for i,p,c in rows:
+        key=normalized(p)
+        if len(groups[key])!=1 or key in seen: continue
+        seen.add(key)
         words=set(re.findall(r"\w{3,}",p.casefold()))
         score=len(words&terms)/max(1,len(words|terms))
         if score>=0.35: scored.append((score,i,p,c))
