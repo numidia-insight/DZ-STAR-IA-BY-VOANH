@@ -76,7 +76,7 @@ def extract(raw, suffix):
                 or suffix == ".xlsx" and (name == "xl/sharedStrings.xml" or name.startswith("xl/worksheets/sheet") and name.endswith(".xml"))
                 or suffix == ".pptx" and name.startswith("ppt/slides/slide") and name.endswith(".xml")):
                 data = archive.read(e)
-                if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+                if b"<!DOCTYPE" in data.replace(b"\x00",b"").upper() or b"<!ENTITY" in data.replace(b"\x00",b"").upper():
                     raise ValueError("XML declarations forbidden")
                 root = ET.fromstring(data)
                 selected.extend(node.text for node in root.iter() if node.tag.rsplit("}",1)[-1] in {"t","v"} and node.text)
@@ -91,14 +91,22 @@ async def ingest(path, workspace="default"):
         raw = f.read(MAX_BYTES+1)
     if len(raw)>MAX_BYTES:
         raise ValueError("Document too large")
-    parts = chunks(extract(raw, path.suffix.lower()))
-    source = path.name + ":" + hashlib.sha256(raw).hexdigest()[:16]
+    return await ingest_bytes(path.name,raw,workspace)
+
+async def ingest_bytes(name,raw,workspace="default"):
+    database(workspace)
+    if not isinstance(name,str) or not re.fullmatch(r"[^/\\\\\x00-\x1f]{1,200}",name) or len(raw)>MAX_BYTES:
+        raise ValueError("Invalid document")
+    parts = chunks(await asyncio.to_thread(extract,raw,Path(name).suffix.lower()))
+    if not parts: raise ValueError("Empty document")
+    source = name + ":" + hashlib.sha256(raw).hexdigest()[:16]
+    records=[]
     for i in range(0,len(parts),16):
         batch = parts[i:i+16]
         vectors = await embed(batch)
-        with closing(connect(workspace)) as db, db:
-            db.executemany("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?)",
-                [(MODEL+":"+source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors))])
+        records.extend((MODEL+":"+source+":"+str(i+j),source,t,MODEL,json.dumps(v)) for j,(t,v) in enumerate(zip(batch,vectors)))
+    with closing(connect(workspace)) as db, db:
+        db.executemany("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?)",records)
     return len(parts)
 
 def cosine(a,b):
