@@ -17,8 +17,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import httpx
+from . import fleet
 
 async def _public_get(client, url, **kwargs):
+    if not fleet.WEB_RESEARCH:
+        raise ValueError("Recherche réseau désactivée")
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("URL interdite")
@@ -36,11 +39,15 @@ async def _public_get(client, url, **kwargs):
     ip = addresses[0][4][0]
     headers = httpx.Headers(kwargs.pop("headers", {}))
     headers["Host"] = target.netloc.decode("ascii")
+    headers["Accept-Encoding"] = "identity"
+    headers["Connection"] = "close"
     extensions = dict(kwargs.pop("extensions", {}))
     extensions["sni_hostname"] = parsed.hostname
     pinned = target.copy_with(host=ip)
     async with client.stream("GET", pinned, headers=headers,
                              extensions=extensions, **kwargs) as response:
+        if response.headers.get("content-encoding", "identity").lower() != "identity":
+            raise ValueError("Compression distante interdite")
         chunks = bytearray()
         async for chunk in response.aiter_bytes(chunk_size=65536):
             if len(chunks) + len(chunk) > 5 * 1024 * 1024:
