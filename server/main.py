@@ -1016,3 +1016,9 @@ async def studio_video(request:Request,mode:str,name:str):
         except Exception:
             output.unlink(missing_ok=True)
             return JSONResponse({"erreur":"Conversion locale impossible"},status_code=400)
+
+
+@app.get("/api/local/performance")
+async def local_performance():
+    from . import performance
+    return performance.report()
