@@ -896,7 +896,7 @@ async def studio_extract(request:Request,mode:str,language:str,name:str):
     import tempfile
     from . import studio
     suffix=Path(name).suffix.lower()
-    allowed={"ocr":{".png",".jpg",".jpeg",".tif",".tiff"},"transcribe":{".wav"}}
+    allowed={"ocr":{".png",".jpg",".jpeg",".tif",".tiff"},"transcribe":{".wav"},"subtitles":{".wav"}}
     if mode not in allowed or suffix not in allowed[mode]:
         return JSONResponse({"erreur":"Format invalide"},status_code=400)
     if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
@@ -915,6 +915,9 @@ async def studio_extract(request:Request,mode:str,language:str,name:str):
                             size+=len(part)
                             if size>limit: return JSONResponse({"erreur":"Fichier trop volumineux"},status_code=413)
                             target.write(part)
+                if mode=="subtitles":
+                    from . import subtitles
+                    return await subtitles.transcribe(path,language)
                 result=await (studio.ocr(path,language) if mode=="ocr" else studio.transcribe(path,language))
                 return {"text":result,"mode":mode}
         except Exception: return JSONResponse({"erreur":"Traitement local impossible; vérifier le moteur et le fichier"},status_code=400)
