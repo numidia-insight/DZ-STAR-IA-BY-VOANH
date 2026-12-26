@@ -3,7 +3,9 @@ import unittest
 from unittest.mock import patch, AsyncMock
 import httpx
 from server.medias import _public_get
+from server import fleet
 
+@patch.object(fleet, "WEB_RESEARCH", True)
 class NetworkTests(unittest.TestCase):
     def test_pinned_host_and_sni(self):
         async def run():
@@ -24,4 +26,13 @@ class NetworkTests(unittest.TestCase):
                 with patch.object(asyncio.get_running_loop(), "getaddrinfo", new=AsyncMock(return_value=[(2,1,6,"",("93.184.216.34",443))])):
                     with self.assertRaises(ValueError):
                         await _public_get(client, "https://example.com/")
+        asyncio.run(run())
+
+class OfflineTests(unittest.TestCase):
+    def test_offline_before_dns(self):
+        async def run():
+            with patch.object(fleet,"WEB_RESEARCH",False), patch.object(asyncio.get_running_loop(),"getaddrinfo",new=AsyncMock()) as dns:
+                with self.assertRaises(ValueError):
+                    await _public_get(AsyncMock(),"https://example.com")
+                dns.assert_not_called()
         asyncio.run(run())
