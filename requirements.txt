@@ -6,3 +6,4 @@ pypdf>=6.0
 psutil>=6.0
 python-docx>=1.2
 openpyxl>=3.1.5
+cryptography>=46.0.5
