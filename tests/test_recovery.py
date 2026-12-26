@@ -29,3 +29,26 @@ class RecoveryTests(unittest.TestCase):
                 z.writestr("../bad","bad")
                 z.writestr("manifest.json","{}")
             with self.assertRaises(ValueError): recovery.restore(archive,Path(d)/"target")
+
+
+    def test_queue_and_journal_roundtrip(self):
+        from unittest.mock import patch
+        from server import job_queue as q
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"original"
+            with patch.object(q,"DB",root/"jobs.sqlite"):
+                ident=q.submit("fact_check",{"claim":"Example"},8)
+                q.claim()
+                q.log_event("started",ident)
+                archive=Path(d)/"backup.zip"
+                recovery.snapshot(archive,root)
+            target=Path(d)/"restored"
+            recovery.restore(archive,target)
+            with patch.object(q,"DB",target/"jobs.sqlite"):
+                self.assertEqual(q.result(ident)["state"],"running")
+                self.assertEqual(q.event_history()[0]["job_id"],ident)
+                self.assertEqual(q.recover_stopped_worker(),1)
+                self.assertTrue(q.transition(ident,"retry"))
+                self.assertEqual(q.claim()["id"],ident)
+                q.finish(ident,{"verified":False})
+                self.assertEqual(q.result(ident)["state"],"completed")
