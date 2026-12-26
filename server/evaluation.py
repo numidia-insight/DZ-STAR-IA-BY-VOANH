@@ -14,6 +14,10 @@ CASES=[
     ("logic","Return only yes or no: All A are B; no B are C. Can any A be C?","no"),
     ("format","Return only the word ALGERIA in lowercase.","algeria"),
     ("french","Réponds uniquement par le pluriel du mot cheval.","chevaux"),
+    ("arabic","اكتب فقط جمع كلمة كتاب","كتب"),
+    ("coding","Return only the output of Python: print(sum(range(5)))","10"),
+    ("reasoning","Return only the integer: three boxes each contain 12 items; remove 7 items in total. How many remain?","29"),
+    ("extraction","Texte : Le projet commence en avril et finit en juin. Réponds uniquement avec le mois de fin.","juin"),
 ]
 def connect():
     ROOT.mkdir(parents=True,exist_ok=True)
