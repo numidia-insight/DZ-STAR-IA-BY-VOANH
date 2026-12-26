@@ -957,3 +957,19 @@ async def studio_output(name:str):
     path=STUDIO_OUTPUT/name
     if path.is_symlink() or not path.is_file(): return JSONResponse({"erreur":"Fichier introuvable"},status_code=404)
     return FileResponse(path,media_type="audio/wav" if name.endswith(".wav") else "image/png",filename=name)
+
+
+class EditorialRequest(BaseModel):
+    srt: str = Field(min_length=1,max_length=24000)
+    format: str = Field(default="article",max_length=10)
+    language: str = Field(default="fr",max_length=2)
+
+@app.post("/api/local/editorial")
+async def editorial_draft(d:EditorialRequest):
+    from . import editorial
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        return JSONResponse({"erreur":"Moteur local indisponible"},status_code=409)
+    async with LOCAL_CHAT_LOCK:
+        try: return await editorial.draft(d.srt,d.format,d.language)
+        except ValueError: return JSONResponse({"erreur":"Transcription ou brouillon invalide"},status_code=400)
+        except Exception: return JSONResponse({"erreur":"Production interrompue"},status_code=503)
