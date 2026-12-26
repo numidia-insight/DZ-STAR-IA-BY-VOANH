@@ -9,7 +9,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT=Path.home()/"STARTRECK"
-DATABASES={"learning/examples.sqlite","knowledge/index.sqlite","conversations/history.sqlite","graph/graph.sqlite","evaluation/results.sqlite","automation/schedule.sqlite"}
+DATABASES={"model_registry/registry.sqlite","learning/examples.sqlite","knowledge/index.sqlite","conversations/history.sqlite","graph/graph.sqlite","evaluation/results.sqlite","automation/schedule.sqlite"}
 LIMIT=128*1024*1024
 MAX_FILES=2000
 
