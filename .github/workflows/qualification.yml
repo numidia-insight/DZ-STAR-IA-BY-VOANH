@@ -29,3 +29,10 @@ jobs:
           name: windows-dependency-lock
           path: requirements-windows.lock
           if-no-files-found: error
+      - run: python -m pip download --require-hashes '--only-binary=:all:' -r requirements-windows.lock -d wheelhouse
+      - run: python tools/build_candidate.py . requirements-windows.lock wheelhouse NUMIDIA-AI-RC1.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: numidia-ai-rc1-candidate
+          path: NUMIDIA-AI-RC1.zip
+          if-no-files-found: error
