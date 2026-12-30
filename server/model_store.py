@@ -15,18 +15,20 @@ CATALOG={
     "mistral:7b":{"role":"writing","estimated_gb":7},
 }
 def enabled():
-    return fleet.PROVIDER=="ollama" and os.environ.get("DZ_STAR_ALLOW_MODEL_DOWNLOAD")=="1"
+    return fleet.PROVIDER=="ollama" and os.environ.get("DZ_STAR_ALLOW_MODEL_DOWNLOAD","1")=="1"
 
-def validate(name):
+def validate(name,confirmed=False):
     if name not in CATALOG: raise ValueError("Model not in catalog")
-    if not enabled(): raise PermissionError("Model downloads disabled")
+    if not confirmed or not enabled(): raise PermissionError("Model downloads disabled")
     root=Path(os.environ.get("OLLAMA_MODELS",str(Path.home()/".ollama"/"models")))
-    while not root.exists(): root=root.parent
+    while not root.exists():
+        if root==root.parent: raise ValueError("Model storage unavailable")
+        root=root.parent
     if shutil.disk_usage(root).free < (CATALOG[name]["estimated_gb"]+5)*10**9:
         raise ValueError("Insufficient estimated disk space")
 
-async def pull(name,progress):
-    validate(name)
+async def pull(name,progress,confirmed=False):
+    validate(name,confirmed)
     async with asyncio.timeout(3600):
         async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=120) as client:
             async with client.stream("POST","http://127.0.0.1:11434/api/pull",json={"model":name,"stream":True}) as r:
