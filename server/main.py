@@ -130,6 +130,13 @@ class DemandeReecriture(BaseModel):
 @app.on_event("startup")
 async def demarrage() -> None:
     medias.initialiser()
+    if fleet.PROVIDER=="ollama":
+        from . import model_preferences
+        try:
+            inventory=await asyncio.wait_for(model_manager.inventory(),10)
+            model_preferences.restore(inventory)
+        except Exception:
+            pass  # Keep configured defaults if local inventory is unavailable.
     n = fleet.FLOTTE.charger()
     if n:
         origine = fleet.FLOTTE.origine or "cles.json ou environnement"
@@ -1133,8 +1140,10 @@ async def select_local_model(d: ModelSelection):
         inventory=await model_manager.inventory()
         if not any(m["name"]==d.model and m["digest"]==d.digest and not m["embedding"] for m in inventory["models"]):
             raise HTTPException(400,"Modèle absent ou empreinte modifiée")
+        from . import model_preferences
+        model_preferences.save(d.role,d.model,d.digest)
         fleet.LOCAL_MODELS[d.role]=d.model
-        return {"role":d.role,"model":d.model,"persistent":False}
+        return {"role":d.role,"model":d.model,"persistent":True}
 
 class ModelBenchmarkRequest(BaseModel):
     models: list[str] = Field(min_length=1,max_length=4)
