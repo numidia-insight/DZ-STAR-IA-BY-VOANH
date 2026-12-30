@@ -1188,7 +1188,7 @@ async def install_model(d: ModelInstall):
         MODEL_DOWNLOAD.clear()
         MODEL_DOWNLOAD.update(state="running",model=d.model)
         try:
-            await model_store.pull(d.model,lambda p:MODEL_DOWNLOAD.update(progress=p))
+            await model_store.pull(d.model,lambda p:MODEL_DOWNLOAD.update(progress=p),confirmed=d.confirmed)
             MODEL_DOWNLOAD.update(state="completed")
         except asyncio.CancelledError:
             MODEL_DOWNLOAD.update(state="interrupted")
