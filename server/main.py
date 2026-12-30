@@ -1116,3 +1116,42 @@ async def continuous_shutdown():
         except TimeoutError:
             SUPERVISOR.task.cancel()
             await asyncio.gather(SUPERVISOR.task,return_exceptions=True)
+
+
+class ModelSelection(BaseModel):
+    role: str = Field(max_length=20)
+    model: str = Field(min_length=1,max_length=200)
+    digest: str = Field(min_length=1,max_length=200)
+
+@app.post("/api/local/models/select")
+async def select_local_model(d: ModelSelection):
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        raise HTTPException(409,"Moteur indisponible")
+    if d.role not in fleet.LOCAL_MODELS:
+        raise HTTPException(400,"Spécialité inconnue")
+    async with LOCAL_CHAT_LOCK:
+        inventory=await model_manager.inventory()
+        if not any(m["name"]==d.model and m["digest"]==d.digest and not m["embedding"] for m in inventory["models"]):
+            raise HTTPException(400,"Modèle absent ou empreinte modifiée")
+        fleet.LOCAL_MODELS[d.role]=d.model
+        return {"role":d.role,"model":d.model,"persistent":False}
+
+class ModelBenchmarkRequest(BaseModel):
+    models: list[str] = Field(min_length=1,max_length=4)
+    category: str = Field(max_length=20)
+    policy: str = Field(default="accuracy",max_length=20)
+
+@app.post("/api/local/models/benchmark")
+async def benchmark_local_models(d: ModelBenchmarkRequest):
+    from . import model_compare,adaptive
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        raise HTTPException(409,"Moteur indisponible")
+    if d.category not in set(model_compare.GROUPS.values()) or d.policy not in {"accuracy","speed"}:
+        raise HTTPException(400,"Critère invalide")
+    async with LOCAL_CHAT_LOCK:
+        try:
+            report=await model_compare.compare(d.models)
+            current=await model_manager.inventory()
+            report["recommendation"]=adaptive.recommend(report,{m["name"]:m["digest"] for m in current["models"] if not m["embedding"]},d.category,d.policy)
+            return report
+        except ValueError as e: raise HTTPException(400,str(e))
