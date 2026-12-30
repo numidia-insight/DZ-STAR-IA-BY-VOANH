@@ -10,7 +10,7 @@ import base64
 import binascii
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                StreamingResponse)
 from fastapi.staticfiles import StaticFiles
@@ -1164,3 +1164,36 @@ async def benchmark_local_models(d: ModelBenchmarkRequest):
             report["recommendation"]=adaptive.recommend(report,{m["name"]:m["digest"] for m in current["models"] if not m["embedding"]},d.category,d.policy)
             return report
         except ValueError as e: raise HTTPException(400,str(e))
+
+
+MODEL_DOWNLOAD={"state":"idle"}
+
+@app.get("/api/local/model-store")
+async def model_store_status():
+    from . import model_store
+    return {"catalog":model_store.CATALOG,"enabled":model_store.enabled(),"download":MODEL_DOWNLOAD}
+
+class ModelInstall(BaseModel):
+    model: str = Field(max_length=100)
+    confirmed: bool = False
+
+@app.post("/api/local/model-store/install")
+async def install_model(d: ModelInstall):
+    from . import model_store
+    if not d.confirmed or not model_store.enabled():
+        raise HTTPException(403,"Téléchargement non autorisé")
+    if LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        raise HTTPException(409,"Moteur occupé")
+    async with LOCAL_CHAT_LOCK:
+        MODEL_DOWNLOAD.clear()
+        MODEL_DOWNLOAD.update(state="running",model=d.model)
+        try:
+            await model_store.pull(d.model,lambda p:MODEL_DOWNLOAD.update(progress=p))
+            MODEL_DOWNLOAD.update(state="completed")
+        except asyncio.CancelledError:
+            MODEL_DOWNLOAD.update(state="interrupted")
+            raise
+        except Exception:
+            MODEL_DOWNLOAD.update(state="failed")
+            raise HTTPException(400,"Installation impossible")
+        return MODEL_DOWNLOAD
