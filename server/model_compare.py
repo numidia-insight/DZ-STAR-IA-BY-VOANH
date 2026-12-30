@@ -57,4 +57,14 @@ async def compare(names):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("models",nargs="+")
-    print(json.dumps(asyncio.run(compare(p.parse_args().models)),ensure_ascii=False,indent=2))
+    p.add_argument("--recommend",choices=sorted(set(GROUPS.values())))
+    p.add_argument("--policy",choices=["accuracy","speed"],default="accuracy")
+    args=p.parse_args()
+    async def execute():
+        report=await compare(args.models)
+        if args.recommend:
+            from .adaptive import recommend
+            current=await model_manager.inventory()
+            report["recommendation"]=recommend(report,{m["name"]:m["digest"] for m in current["models"] if not m["embedding"]},args.recommend,args.policy)
+        return report
+    print(json.dumps(asyncio.run(execute()),ensure_ascii=False,indent=2))
