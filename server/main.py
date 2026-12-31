@@ -1249,3 +1249,36 @@ async def enroll_node(d: NodeEnrollment):
 async def revoke_node(d: NodeRemoval):
     from . import node_registry
     return {"revoked":node_registry.revoke(d.name)}
+
+
+class GridRunRequest(BaseModel):
+    model: str = Field(min_length=1,max_length=200)
+    digest: str = Field(min_length=1,max_length=200)
+    prompt: str = Field(min_length=1,max_length=16000)
+    max_tokens: int = Field(default=1024,ge=1,le=2048)
+    required_gib: float = Field(default=8,ge=1,le=512)
+
+@app.post("/api/local/grid/run")
+async def grid_run(d: GridRunRequest):
+    from . import grid_coordinator
+    import uuid
+    if fleet.PROVIDER!="ollama" or LOCAL_CHAT_LOCK.locked() or any(not t.done() for t in TACHES.values()):
+        raise HTTPException(409,"Moteur indisponible")
+    ident=uuid.uuid4().hex
+    async with LOCAL_CHAT_LOCK:
+        try:
+            return {"id":ident,**await grid_coordinator.run({"id":ident,"kind":"text","model":d.model,"digest":d.digest,"prompt":d.prompt,"max_tokens":d.max_tokens},d.required_gib)}
+        except Exception:
+            raise HTTPException(400,"Mission locale non terminée; consulter l'historique")
+
+@app.get("/api/local/grid/history")
+async def grid_history():
+    from . import grid_leases
+    return {"jobs":grid_leases.history(),"remote":False}
+
+@app.get("/api/local/grid/result/{ident}")
+async def grid_result(ident: str):
+    from . import grid_leases
+    result=grid_leases.result(ident)
+    if result is None: raise HTTPException(404,"Résultat absent")
+    return result
