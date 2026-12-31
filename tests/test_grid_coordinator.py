@@ -12,3 +12,5 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await g.run(job,4))["state"],"completed")
             self.assertEqual((await g.run(job,4))["state"],"reserved_or_interrupted")
             self.assertEqual(worker.await_count,1)
+            self.assertEqual(grid_leases.result(job['id']),result)
+            self.assertTrue(grid_leases.history()[0]['has_result'])
