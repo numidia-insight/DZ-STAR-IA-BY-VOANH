@@ -1229,3 +1229,23 @@ class NodeRemoval(BaseModel):
 async def remove_private_node(d: NodeRemoval):
     from . import node_registry
     return {"removed":node_registry.remove(d.name)}
+
+
+class NodeEnrollment(BaseModel):
+    name: str = Field(max_length=64)
+    public_key: str = Field(max_length=64)
+    fingerprint: str = Field(max_length=64)
+    confirmed: bool = False
+
+@app.post("/api/local/nodes/enroll")
+async def enroll_node(d: NodeEnrollment):
+    from . import node_registry
+    if not d.confirmed: raise HTTPException(400,"Confirmation requise")
+    try: node_registry.enroll(d.name,d.public_key,d.fingerprint)
+    except ValueError as e: raise HTTPException(400,str(e))
+    return {"enrolled":True,"remote_execution":False}
+
+@app.post("/api/local/nodes/revoke")
+async def revoke_node(d: NodeRemoval):
+    from . import node_registry
+    return {"revoked":node_registry.revoke(d.name)}
