@@ -11,6 +11,7 @@ class LeaseTests(unittest.TestCase):
             self.assertIsNone(g.reserve(job,"GPU"))
             self.assertIsNone(g.reserve("b"*32,"PC"))
             clock.return_value=131
+            self.assertIsNone(g.reserve("b"*32,"PC"))
             self.assertFalse(g.finish(job,"PC",token))
             self.assertIsNone(g.reserve(job,"GPU"))
             with self.assertRaises(ValueError): g.recover(job)
