@@ -18,5 +18,5 @@ async def run(job,required_gib):
     if not token: return {"state":"reserved_or_interrupted","remote":False}
     result=await grid_worker.execute(job,allowed)
     if result.get("id")!=job["id"] or result.get("model")!=job["model"] or result.get("digest")!=job["digest"]: raise RuntimeError("Result identity mismatch")
-    if not grid_leases.finish(job["id"],node["name"],token): raise RuntimeError("Expired reservation")
+    if not grid_leases.finish(job["id"],node["name"],token,result): raise RuntimeError("Expired reservation")
     return {"state":"completed","remote":False,"result":result}
