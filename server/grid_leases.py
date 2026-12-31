@@ -19,7 +19,7 @@ def reserve(job,node,ttl=240):
         now=time.time()
         c.execute("UPDATE leases SET state='interrupted' WHERE state='active' AND expires<=?",(now,))
         if c.execute("SELECT 1 FROM leases WHERE job=? AND state IN ('active','completed','interrupted')",(job,)).fetchone(): return None
-        if c.execute("SELECT 1 FROM leases WHERE node=? AND state='active'",(node,)).fetchone(): return None
+        if c.execute("SELECT 1 FROM leases WHERE node=? AND state IN ('active','interrupted')",(node,)).fetchone(): return None
         token=secrets.token_hex(32)
         c.execute("INSERT OR REPLACE INTO leases VALUES(?,?,?,?,?)",(job,node,token,now+ttl,"active"))
         return token
