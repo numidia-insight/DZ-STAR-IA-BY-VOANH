@@ -1282,3 +1282,17 @@ async def grid_result(ident: str):
     result=grid_leases.result(ident)
     if result is None: raise HTTPException(404,"Résultat absent")
     return result
+
+
+class CertificateInspection(BaseModel):
+    pem: str = Field(min_length=1,max_length=16384)
+
+@app.post("/api/local/security/certificate")
+async def inspect_public_certificate(d: CertificateInspection):
+    from . import certificate_status
+    if "PRIVATE KEY" in d.pem or d.pem.count("-----BEGIN CERTIFICATE-----")!=1:
+        raise HTTPException(400,"Un seul certificat public est accepté")
+    try:
+        return certificate_status.inspect(d.pem.encode("ascii"))
+    except (ValueError,UnicodeError):
+        raise HTTPException(400,"Certificat public invalide")
