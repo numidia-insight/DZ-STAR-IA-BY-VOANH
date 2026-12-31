@@ -1203,3 +1203,29 @@ async def install_model(d: ModelInstall):
 async def hardware_advice():
     from . import hardware_advisor
     return await asyncio.to_thread(hardware_advisor.report)
+
+
+class PrivateNode(BaseModel):
+    name: str = Field(min_length=1,max_length=64)
+    address: str = Field(max_length=15)
+    kind: str = Field(max_length=10)
+
+@app.get("/api/local/nodes")
+async def private_nodes():
+    from . import node_registry
+    return {"nodes":node_registry.inventory(),"remote_execution":False}
+
+@app.post("/api/local/nodes")
+async def register_private_node(d: PrivateNode):
+    from . import node_registry
+    try: node_registry.register(d.name,d.address,d.kind)
+    except ValueError as e: raise HTTPException(400,str(e))
+    return {"registered":True}
+
+class NodeRemoval(BaseModel):
+    name: str = Field(max_length=64)
+
+@app.post("/api/local/nodes/remove")
+async def remove_private_node(d: NodeRemoval):
+    from . import node_registry
+    return {"removed":node_registry.remove(d.name)}
