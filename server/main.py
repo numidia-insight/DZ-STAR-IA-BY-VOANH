@@ -1197,3 +1197,9 @@ async def install_model(d: ModelInstall):
             MODEL_DOWNLOAD.update(state="failed")
             raise HTTPException(400,"Installation impossible")
         return MODEL_DOWNLOAD
+
+
+@app.get("/api/local/hardware-advice")
+async def hardware_advice():
+    from . import hardware_advisor
+    return await asyncio.to_thread(hardware_advisor.report)
