@@ -1,0 +1,2 @@
+# Grid scheduler
+The pure selection function ranks idle authenticated and authorized compute nodes with matching model digests and telemetry at most 30 seconds old. It prefers a GPU with sufficient estimated memory, then CPU with a two GiB reserve. No job is dispatched. The caller must supply verified session identity, authorization and trusted receipt timestamps, not user-entered flags. Atomic reservations, authenticated telemetry, revocation checks and transport integration are still required. Memory estimates are advisory and do not guarantee inference success.
