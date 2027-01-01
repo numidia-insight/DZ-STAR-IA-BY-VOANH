@@ -10,8 +10,9 @@ def encode(message):
     if not 1<=len(raw)<=MAX_FRAME: raise ValueError("Frame too large")
     return struct.pack("!I",len(raw))+raw
 
-async def read(reader):
-    async with asyncio.timeout(15):
+async def read(reader,timeout=15):
+    if not 1<=timeout<=200: raise ValueError('Invalid timeout')
+    async with asyncio.timeout(timeout):
         size=struct.unpack("!I",await reader.readexactly(4))[0]
         if not 1<=size<=MAX_FRAME: raise ValueError("Invalid frame size")
         raw=await reader.readexactly(size)
