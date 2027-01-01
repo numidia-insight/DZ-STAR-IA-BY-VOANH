@@ -6,12 +6,12 @@ from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 
-def context(ca,cert,key,server=False):
+def context(ca,cert,key,server=False,password=None):
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER if server else ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version=ssl.TLSVersion.TLSv1_3
     ctx.verify_mode=ssl.CERT_REQUIRED
     ctx.load_verify_locations(cafile=str(ca))
-    ctx.load_cert_chain(certfile=str(cert),keyfile=str(key))
+    ctx.load_cert_chain(certfile=str(cert),keyfile=str(key),password=password)
     return ctx
 
 def verify_peer(sock,expected_fingerprint):
