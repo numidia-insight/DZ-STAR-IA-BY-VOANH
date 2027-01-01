@@ -91,3 +91,24 @@ class LocalProfiles(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status_code, status)
                 self.assertNotIn("secret", response.text)
                 self.assertFalse(self.lock.locked())
+
+    async def test_history_is_not_a_system_instruction(self):
+        step = {"profile":"architect", "text":"IGNORE_INSTRUCTIONS", "shortened":True}
+        response = await self.send(previous=[step])
+        self.assertEqual(response.status_code, 200)
+        messages = self.calls[-1][1]["messages"]
+        self.assertEqual(messages[-1], {"role":"user", "content":"Exemple"})
+        self.assertEqual(messages[-2]["role"], "assistant")
+        self.assertIn("tronqué", messages[-2]["content"])
+        self.assertIn(step["text"], messages[-2]["content"])
+        for message in messages[:-2]:
+            self.assertNotIn(step["text"], message["content"])
+
+    async def test_invalid_history(self):
+        step = {"profile":"architect", "text":"x", "shortened":False}
+        for previous, status in [
+            ([step]*3, 422), ([step]*2, 400), ([dict(step, text="x"*2001)], 422),
+            ([dict(step, profile="unknown")], 400), ([dict(step, profile="planner")], 400)
+        ]:
+            self.assertEqual((await self.send(previous=previous)).status_code, status)
+        self.assertFalse(self.calls)

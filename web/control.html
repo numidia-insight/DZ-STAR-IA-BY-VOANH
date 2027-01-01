@@ -1,13 +1,16 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NUMIDIA AI — Control</title>
-<style>body{font:16px system-ui;background:#101820;color:#e8eef4;margin:0}main{max-width:1000px;margin:auto;padding:24px}section{background:#1c2934;border:1px solid #40505e;border-radius:12px;padding:20px;margin:16px 0}h1{color:#8ce0b1}button,select,textarea{font:inherit;padding:12px;border-radius:8px;border:1px solid #657786;background:#14212b;color:white}textarea{width:100%;box-sizing:border-box;min-height:120px}button{cursor:pointer;background:#176347}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#8ce0b1}label{display:block;margin:10px 0}html{scroll-behavior:smooth}body{display:grid;grid-template-columns:245px minmax(0,1fr)}main{width:100%;box-sizing:border-box;max-width:1200px}nav{position:sticky;top:0;height:100vh;overflow:auto;box-sizing:border-box;padding:20px;background:#14212b;border-right:1px solid #40505e}nav a{display:block;padding:9px 10px;text-decoration:none;border-radius:6px}nav a:hover,nav a:focus-visible{background:#245c48}nav strong{display:block;margin:12px 0;color:#8ce0b1}input{font:inherit;padding:10px;background:#14212b;color:white;border:1px solid #657786;border-radius:8px;max-width:100%;box-sizing:border-box}button:disabled{opacity:.55;cursor:wait}section{scroll-margin-top:16px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #8ce0b1;outline-offset:3px}@media(max-width:760px){body{display:block}nav{position:static;height:auto;border-right:0}nav a{display:inline-block}main{padding:12px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}#eccChoices{display:flex;flex-wrap:wrap;gap:8px}#eccChoices button[aria-pressed=true]{background:#8ce0b1;color:#10271f;font-weight:700}#eccStatus{color:#8ce0b1;overflow-wrap:anywhere}</style></head>
+<style>body{font:16px system-ui;background:#101820;color:#e8eef4;margin:0}main{max-width:1000px;margin:auto;padding:24px}section{background:#1c2934;border:1px solid #40505e;border-radius:12px;padding:20px;margin:16px 0}h1{color:#8ce0b1}button,select,textarea{font:inherit;padding:12px;border-radius:8px;border:1px solid #657786;background:#14212b;color:white}textarea{width:100%;box-sizing:border-box;min-height:120px}button{cursor:pointer;background:#176347}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#8ce0b1}label{display:block;margin:10px 0}html{scroll-behavior:smooth}body{display:grid;grid-template-columns:245px minmax(0,1fr)}main{width:100%;box-sizing:border-box;max-width:1200px}nav{position:sticky;top:0;height:100vh;overflow:auto;box-sizing:border-box;padding:20px;background:#14212b;border-right:1px solid #40505e}nav a{display:block;padding:9px 10px;text-decoration:none;border-radius:6px}nav a:hover,nav a:focus-visible{background:#245c48}nav strong{display:block;margin:12px 0;color:#8ce0b1}input{font:inherit;padding:10px;background:#14212b;color:white;border:1px solid #657786;border-radius:8px;max-width:100%;box-sizing:border-box}button:disabled{opacity:.55;cursor:wait}section{scroll-margin-top:16px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #8ce0b1;outline-offset:3px}@media(max-width:760px){body{display:block}nav{position:static;height:auto;border-right:0}nav a{display:inline-block}main{padding:12px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}#eccGuide{white-space:pre-line}#eccChoices,#eccRoutes{display:flex;flex-wrap:wrap;gap:8px}#ecc button[aria-pressed=true]{background:#8ce0b1;color:#10271f;font-weight:700}#eccStatus{color:#8ce0b1;overflow-wrap:anywhere}</style></head>
 <body><nav aria-label="Navigation principale"><strong>NUMIDIA AI</strong><a href="#system">État du système</a><a href="#assistant">Assistant local</a><a href="#ecc">Atelier ECC</a><a href="#knowledge">Sources documentaires privées</a><a href="#resourcesPanel">Ressources locales</a><a href="#missionsPanel">Missions sauvegardées</a><a href="#studio">Studio</a><a href="#automation">Automatisation</a><a href="#codePanel">Laboratoire de code</a><a href="#evaluationPanel">Évaluation et corrections</a><a href="#research">Recherche approfondie locale</a><a href="#officePanel">Office local</a><a href="#analyticsPanel">Analyse statistique</a><a href="#decisionPanel">Décision multicritère</a><a href="#modelsPanel">Gestionnaire des modèles locaux</a><a href="#collectivePanel">Intelligence collective</a><a href="#learningPanel">Apprentissage supervisé</a><a href="#performancePanel">Performances</a><a href="#securityPanel">Sécurité et résilience</a><a href="#graphPanel">Graphe de connaissances</a><a href="#fusionPanel">Fusion et extraction IA</a><a href="#strategyPanel">Scénarios stratégiques</a><a href="#proceduresPanel">Mémoire procédurale</a></nav><main><h1>NUMIDIA AI</h1><p>Centre de pilotage privé · <a href="/">Interface missions</a></p>
 <section id="system" tabindex="-1"><h2>État du système</h2><pre id="status">Chargement…</pre><button id="refresh">Actualiser</button></section>
 <section id="assistant" tabindex="-1"><h2>Assistant local</h2><form id="chat"><label for="role">Spécialité</label><div id="roleButtons" role="group" aria-label="Type d IA"></div><select id="role" hidden><option value="auto">Automatique</option><option>general</option><option>reasoning</option><option>writing</option><option>review</option><option>coding</option></select><label for="workspace">Espace de mémoire (facultatif, vide = sans historique)</label><input id="workspace" maxlength="64" pattern="[a-zA-Z0-9_-]+" placeholder="projet-prive"><button type="button" id="loadHistory">Historique</button><button type="button" id="clearHistory">Effacer cet espace</button><pre id="history"></pre><label for="prompt">Instruction</label><textarea id="prompt" maxlength="12000" required></textarea><label><input type="checkbox" id="mission"> Mission multi-agents (jusqu’à 15 minutes)</label><button id="send">Envoyer</button></form><p id="routing"></p><pre id="answer" aria-live="polite"></pre></section>
 <section id="ecc" tabindex="-1">
   <h2>Atelier ECC</h2>
-  <p>Choisissez un spécialiste puis décrivez votre besoin. Seul le texte saisi est transmis à Ollama local. Retirez les secrets avant de coller du code.</p>
+  <p>Choisissez un spécialiste ou un parcours. Chaque étape reçoit votre demande et les 2 000 premiers caractères de chaque réponse précédente via Ollama local. Retirez les secrets avant de coller du code.</p>
   <form id="eccForm">
+    <h3>Parcours en trois étapes</h3>
+    <div id="eccRoutes" role="group" aria-label="Parcours ECC"></div>
+    <h3>Consultation individuelle</h3>
     <div id="eccChoices" role="group" aria-label="Spécialistes ECC"></div>
     <p id="eccGuide" aria-live="polite"></p>
     <label for="eccTask">Demande, code ou message d’erreur</label>
@@ -16,6 +19,8 @@
     <button id="eccReload" type="button">Actualiser les profils</button>
     <button id="eccClear" type="button">Effacer</button>
   </form>
+  <button type="button" id="eccStop" hidden>Arrêter après cette étape</button>
+  <button type="button" id="eccSave" disabled>Enregistrer les réponses (.txt)</button>
   <p id="eccStatus" role="status">Chargement des profils…</p>
   <pre id="eccAnswer" tabindex="0"></pre>
   <small>Conseils à vérifier. Aucune commande exécutée, aucun fichier modifié.</small>
@@ -119,65 +124,130 @@ el('certInspectForm').onsubmit=async e=>{e.preventDefault();const f=el('certPubl
   const byId = id => document.getElementById(id);
   const form = byId('eccForm'), choices = byId('eccChoices'), run = byId('eccRun');
   const task = byId('eccTask'), status = byId('eccStatus'), out = byId('eccAnswer');
-  let selected, busy = false;
-  function choose(profile) {
-    selected = profile;
-    for (const b of choices.children) b.setAttribute('aria-pressed', String(b.value === profile.id));
-    byId('eccGuide').textContent = profile.guide;
-    status.textContent = profile.model ? 'Modèle · ' + profile.model : 'Mode Ollama local requis.';
+  const routes = byId('eccRoutes'), stop = byId('eccStop'), save = byId('eccSave');
+  const workflows = [
+    ['design', 'Concevoir un projet', ['planner','architect','tdd-guide']],
+    ['review', 'Contrôler du Python', ['python-reviewer','code-reviewer','tdd-guide']],
+    ['repair', 'Résoudre une panne', ['build-error-resolver','tdd-guide','doc-updater']]
+  ];
+  let selected, busy = false, stopping = false, loading = false;
+  function choose(action) {
+    selected = action;
+    for (const root of [choices, routes]) {
+      for (const b of root.children) b.setAttribute('aria-pressed', String(b.value === action.id));
+    }
+    const available = action.steps.every(p => p.model);
+    byId('eccGuide').textContent = action.steps.map(p => p.label + ' · ' + p.guide).join('\n');
+    status.textContent = available ? action.steps.map(p => p.model).join(' → ') : 'Mode Ollama local requis.';
     out.textContent = '';
-    run.disabled = !profile.model;
+    save.disabled = true;
+    run.textContent = action.steps.length === 1 ? 'Consulter' : 'Lancer les 3 étapes';
+    run.disabled = !available;
   }
   async function load() {
+    if (busy || loading) return;
+    loading = true;
+    run.disabled = true;
     try {
       const response = await fetch('/api/local/ecc');
       if (!response.ok) throw Error();
       const profiles = await response.json();
+      const actions = profiles.map(p => ({id:p.id, label:p.label, steps:[p]}));
+      for (const [id,label,keys] of workflows) {
+        const steps = keys.map(key => profiles.find(p => p.id === key));
+        if (steps.every(Boolean)) actions.push({id,label,steps});
+      }
       choices.replaceChildren();
-      for (const profile of profiles) {
+      routes.replaceChildren();
+      for (const action of actions) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.value = profile.id;
-        button.textContent = profile.label;
-        button.onclick = () => choose(profile);
-        choices.append(button);
+        button.value = action.id;
+        button.textContent = action.label;
+        button.onclick = () => { if (!busy && !loading) choose(action); };
+        (action.steps.length === 1 ? choices : routes).append(button);
       }
-      choose(profiles.find(p => p.id === selected?.id) || profiles[0]);
+      const previous = selected?.id;
+      const report = out.textContent;
+      choose(actions.find(p => p.id === previous) || actions[0]);
+      if (report) {
+        out.textContent = report;
+        save.disabled = false;
+      }
     } catch {
-      status.textContent = 'Profils indisponibles. Rechargez la page.';
+      selected = null;
+      choices.replaceChildren();
+      routes.replaceChildren();
+      status.textContent = 'Profils indisponibles. Actualisez les profils.';
+    } finally {
+      loading = false;
     }
   }
+  save.onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([out.textContent], {type:'text/plain;charset=utf-8'}));
+    link.download = 'atelier-ecc.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  };
+  stop.onclick = () => {
+    stopping = true;
+    stop.disabled = true;
+    status.textContent = 'Arrêt demandé à la fin de cette étape.';
+  };
   byId('eccClear').onclick = () => {
     task.value = '';
     out.textContent = '';
+    save.disabled = true;
     if (selected) choose(selected);
     task.focus();
   };
   form.onsubmit = async event => {
     event.preventDefault();
-    if (busy || !selected || !selected.model) return;
+    if (busy || loading || !selected || run.disabled) return;
     if (!task.value.trim()) { status.textContent = 'Précisez votre demande.'; return; }
     busy = true;
+    stopping = false;
+    const steps = selected.steps, history = [], input = task.value;
     for (const field of form.elements) field.disabled = true;
-    status.textContent = 'Analyse locale en cours…';
+    save.disabled = true;
     out.textContent = '';
     try {
-      const response = await fetch('/api/local/ecc', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({profile: selected.id, model: selected.model, task: task.value})
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        status.textContent = data.erreur || 'Demande refusée.';
-        return;
+      for (const [i,p] of steps.entries()) {
+        const title = (i+1) + '/' + steps.length + ' · ' + p.label;
+        status.textContent = title + ' · ' + p.model + '…';
+        stop.hidden = i === steps.length-1;
+        stop.disabled = stop.hidden;
+        const payload = {profile:p.id, model:p.model, task:input};
+        if (history.length) payload.previous = history;
+        const response = await fetch('/api/local/ecc', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          status.textContent = title + ' · ' + (data.erreur || 'Demande refusée.');
+          return;
+        }
+        if (data.model !== p.model || data.profile !== p.id || typeof data.answer !== 'string' || !data.answer.trim()) {
+          status.textContent = title + ' · Réponse incohérente. Parcours interrompu.';
+          return;
+        }
+        out.textContent += (i ? '\n\n' : '') + title + ' · ' + data.model + '\n' + data.answer;
+        const excerpt = Array.from(data.answer);
+        history.push({profile:p.id, text:excerpt.slice(0,2000).join(''), shortened:excerpt.length > 2000});
+        if (stopping) {
+          status.textContent = 'Arrêt après ' + title;
+          return;
+        }
       }
-      status.textContent = selected.label + ' · ' + data.model;
-      out.textContent = data.answer;
+      status.textContent = selected.label + ' · Terminé · ' + steps.map(p => p.model).join(' → ');
     } catch {
       status.textContent = 'Connexion locale interrompue.';
     } finally {
       busy = false;
       for (const field of form.elements) field.disabled = false;
+      stop.hidden = true;
+      save.disabled = !out.textContent;
     }
   };
   byId("eccReload").onclick = load;
