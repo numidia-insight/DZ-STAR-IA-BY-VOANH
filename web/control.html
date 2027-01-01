@@ -1,9 +1,25 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NUMIDIA AI — Control</title>
-<style>body{font:16px system-ui;background:#101820;color:#e8eef4;margin:0}main{max-width:1000px;margin:auto;padding:24px}section{background:#1c2934;border:1px solid #40505e;border-radius:12px;padding:20px;margin:16px 0}h1{color:#8ce0b1}button,select,textarea{font:inherit;padding:12px;border-radius:8px;border:1px solid #657786;background:#14212b;color:white}textarea{width:100%;box-sizing:border-box;min-height:120px}button{cursor:pointer;background:#176347}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#8ce0b1}label{display:block;margin:10px 0}html{scroll-behavior:smooth}body{display:grid;grid-template-columns:245px minmax(0,1fr)}main{width:100%;box-sizing:border-box;max-width:1200px}nav{position:sticky;top:0;height:100vh;overflow:auto;box-sizing:border-box;padding:20px;background:#14212b;border-right:1px solid #40505e}nav a{display:block;padding:9px 10px;text-decoration:none;border-radius:6px}nav a:hover,nav a:focus-visible{background:#245c48}nav strong{display:block;margin:12px 0;color:#8ce0b1}input{font:inherit;padding:10px;background:#14212b;color:white;border:1px solid #657786;border-radius:8px;max-width:100%;box-sizing:border-box}button:disabled{opacity:.55;cursor:wait}section{scroll-margin-top:16px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #8ce0b1;outline-offset:3px}@media(max-width:760px){body{display:block}nav{position:static;height:auto;border-right:0}nav a{display:inline-block}main{padding:12px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}</style></head>
-<body><nav aria-label="Navigation principale"><strong>NUMIDIA AI</strong><a href="#system">État du système</a><a href="#assistant">Assistant local</a><a href="#knowledge">Sources documentaires privées</a><a href="#resourcesPanel">Ressources locales</a><a href="#missionsPanel">Missions sauvegardées</a><a href="#studio">Studio</a><a href="#automation">Automatisation</a><a href="#codePanel">Laboratoire de code</a><a href="#evaluationPanel">Évaluation et corrections</a><a href="#research">Recherche approfondie locale</a><a href="#officePanel">Office local</a><a href="#analyticsPanel">Analyse statistique</a><a href="#decisionPanel">Décision multicritère</a><a href="#modelsPanel">Gestionnaire des modèles locaux</a><a href="#collectivePanel">Intelligence collective</a><a href="#learningPanel">Apprentissage supervisé</a><a href="#performancePanel">Performances</a><a href="#securityPanel">Sécurité et résilience</a><a href="#graphPanel">Graphe de connaissances</a><a href="#fusionPanel">Fusion et extraction IA</a><a href="#strategyPanel">Scénarios stratégiques</a><a href="#proceduresPanel">Mémoire procédurale</a></nav><main><h1>NUMIDIA AI</h1><p>Centre de pilotage privé · <a href="/">Interface missions</a></p>
+<style>body{font:16px system-ui;background:#101820;color:#e8eef4;margin:0}main{max-width:1000px;margin:auto;padding:24px}section{background:#1c2934;border:1px solid #40505e;border-radius:12px;padding:20px;margin:16px 0}h1{color:#8ce0b1}button,select,textarea{font:inherit;padding:12px;border-radius:8px;border:1px solid #657786;background:#14212b;color:white}textarea{width:100%;box-sizing:border-box;min-height:120px}button{cursor:pointer;background:#176347}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#8ce0b1}label{display:block;margin:10px 0}html{scroll-behavior:smooth}body{display:grid;grid-template-columns:245px minmax(0,1fr)}main{width:100%;box-sizing:border-box;max-width:1200px}nav{position:sticky;top:0;height:100vh;overflow:auto;box-sizing:border-box;padding:20px;background:#14212b;border-right:1px solid #40505e}nav a{display:block;padding:9px 10px;text-decoration:none;border-radius:6px}nav a:hover,nav a:focus-visible{background:#245c48}nav strong{display:block;margin:12px 0;color:#8ce0b1}input{font:inherit;padding:10px;background:#14212b;color:white;border:1px solid #657786;border-radius:8px;max-width:100%;box-sizing:border-box}button:disabled{opacity:.55;cursor:wait}section{scroll-margin-top:16px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #8ce0b1;outline-offset:3px}@media(max-width:760px){body{display:block}nav{position:static;height:auto;border-right:0}nav a{display:inline-block}main{padding:12px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}#eccChoices{display:flex;flex-wrap:wrap;gap:8px}#eccChoices button[aria-pressed=true]{background:#8ce0b1;color:#10271f;font-weight:700}#eccStatus{color:#8ce0b1;overflow-wrap:anywhere}</style></head>
+<body><nav aria-label="Navigation principale"><strong>NUMIDIA AI</strong><a href="#system">État du système</a><a href="#assistant">Assistant local</a><a href="#ecc">Atelier ECC</a><a href="#knowledge">Sources documentaires privées</a><a href="#resourcesPanel">Ressources locales</a><a href="#missionsPanel">Missions sauvegardées</a><a href="#studio">Studio</a><a href="#automation">Automatisation</a><a href="#codePanel">Laboratoire de code</a><a href="#evaluationPanel">Évaluation et corrections</a><a href="#research">Recherche approfondie locale</a><a href="#officePanel">Office local</a><a href="#analyticsPanel">Analyse statistique</a><a href="#decisionPanel">Décision multicritère</a><a href="#modelsPanel">Gestionnaire des modèles locaux</a><a href="#collectivePanel">Intelligence collective</a><a href="#learningPanel">Apprentissage supervisé</a><a href="#performancePanel">Performances</a><a href="#securityPanel">Sécurité et résilience</a><a href="#graphPanel">Graphe de connaissances</a><a href="#fusionPanel">Fusion et extraction IA</a><a href="#strategyPanel">Scénarios stratégiques</a><a href="#proceduresPanel">Mémoire procédurale</a></nav><main><h1>NUMIDIA AI</h1><p>Centre de pilotage privé · <a href="/">Interface missions</a></p>
 <section id="system" tabindex="-1"><h2>État du système</h2><pre id="status">Chargement…</pre><button id="refresh">Actualiser</button></section>
 <section id="assistant" tabindex="-1"><h2>Assistant local</h2><form id="chat"><label for="role">Spécialité</label><div id="roleButtons" role="group" aria-label="Type d IA"></div><select id="role" hidden><option value="auto">Automatique</option><option>general</option><option>reasoning</option><option>writing</option><option>review</option><option>coding</option></select><label for="workspace">Espace de mémoire (facultatif, vide = sans historique)</label><input id="workspace" maxlength="64" pattern="[a-zA-Z0-9_-]+" placeholder="projet-prive"><button type="button" id="loadHistory">Historique</button><button type="button" id="clearHistory">Effacer cet espace</button><pre id="history"></pre><label for="prompt">Instruction</label><textarea id="prompt" maxlength="12000" required></textarea><label><input type="checkbox" id="mission"> Mission multi-agents (jusqu’à 15 minutes)</label><button id="send">Envoyer</button></form><p id="routing"></p><pre id="answer" aria-live="polite"></pre></section>
+<section id="ecc" tabindex="-1">
+  <h2>Atelier ECC</h2>
+  <p>Choisissez un spécialiste puis décrivez votre besoin. Seul le texte saisi est transmis à Ollama local. Retirez les secrets avant de coller du code.</p>
+  <form id="eccForm">
+    <div id="eccChoices" role="group" aria-label="Spécialistes ECC"></div>
+    <p id="eccGuide" aria-live="polite"></p>
+    <label for="eccTask">Demande, code ou message d’erreur</label>
+    <textarea id="eccTask" maxlength="12000" required spellcheck="false"></textarea>
+    <button id="eccRun" type="submit" disabled>Consulter</button>
+    <button id="eccReload" type="button">Actualiser les profils</button>
+    <button id="eccClear" type="button">Effacer</button>
+  </form>
+  <p id="eccStatus" role="status">Chargement des profils…</p>
+  <pre id="eccAnswer" tabindex="0"></pre>
+  <small>Conseils à vérifier. Aucune commande exécutée, aucun fichier modifié.</small>
+</section>
 <section id="knowledge" tabindex="-1"><h2>Sources documentaires privées</h2><button id="refreshSources">Actualiser la bibliothèque de cet espace</button><pre id="sources"></pre><p>Importation locale (2 Mio maximum par fichier).</p><form id="documentForm"><label for="documentFile">Document à indexer</label><input id="documentFile" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json" required><button>Importer</button></form><pre id="documentResult" aria-live="polite"></pre><form id="removeDocumentForm"><label for="removeSource">Identifiant exact de la source à supprimer (voir inventaire)</label><input id="removeSource" required maxlength="300"><button>Supprimer la source</button></form></section>
 <section id="resourcesPanel" tabindex="-1"><h2>Ressources locales</h2><pre id="resources"></pre></section><section id="missionsPanel" tabindex="-1"><h2>Missions sauvegardées</h2><div id="missions"></div><pre id="resumeResult" aria-live="polite"></pre></section><section id="studio" tabindex="-1"><h2>Studio</h2><p>Moteurs locaux à installer séparément. Aucun transfert cloud.</p><form id="studioExtract"><label for="studioMode">Traitement</label><select id="studioMode"><option value="ocr">OCR image</option><option value="transcribe">Transcription WAV</option><option value="subtitles">Sous-titres horodatés WAV</option></select><label for="studioLanguage">Langue</label><select id="studioLanguage"><option value="fr">Français</option><option value="ar">Arabe</option><option value="en">Anglais</option></select><input id="studioFile" type="file" accept=".wav,.png,.jpg,.jpeg,.tif,.tiff" required><button>Extraire le texte</button></form><form id="studioGenerate"><label for="studioGenMode">Production</label><select id="studioGenMode"><option value="voice">Voix WAV</option><option value="image">Image PNG</option></select><textarea id="studioText" required maxlength="12000"></textarea><button>Générer localement</button></form><pre id="studioResult" aria-live="polite"></pre><div id="studioDownload"></div><h3>Conversion vidéo</h3><form id="videoForm"><input id="videoFile" type="file" accept=".mp4,.mkv,.mov,.webm,.avi" required><select id="videoMode"><option value="audio">Extraire WAV</option><option value="video">Convertir MP4</option></select><button>Convertir</button></form><h3>Atelier éditorial</h3><form id="editorialForm"><label for="editorialSrt">Transcription SRT</label><textarea id="editorialSrt" maxlength="24000" required></textarea><select id="editorialMode"><option value="article">Article</option><option value="summary">Synthèse</option><option value="chapters">Chapitres</option><option value="social">Publication sociale</option></select><button>Préparer le brouillon</button></form><h3>Vérification documentaire</h3><form id="factForm"><label for="factClaim">Affirmation à examiner dans l’espace actif</label><textarea id="factClaim" maxlength="4000" required></textarea><button>Examiner</button></form><pre id="mediaAnalysis" aria-live="polite"></pre><p>Résultats non vérifiés : validation humaine obligatoire.</p></section>
 <section id="jobsPanel"></section><section id="automation" tabindex="-1"><h2>Automatisation</h2><form id="schedule"><label for="goal">Objectif récurrent</label><textarea id="goal" maxlength="12000" required></textarea><select id="cadence"><option value="daily">Quotidien</option><option value="weekly">Hebdomadaire</option><option value="every30days">Tous les 30 jours</option></select><button>Enregistrer</button></form><div id="jobs"></div><pre id="scheduleResult"></pre><p>Exécution par le planificateur système configuré séparément.</p></section>
@@ -40,7 +56,7 @@ async function refreshModels(){try{const data=await request('/api/local/models')
 el('refreshModels').onclick=refreshModels;
 const roleNames={auto:'Automatique',general:'Généraliste',reasoning:'Raisonnement',writing:'Rédaction',review:'Vérification',coding:'Programmation'};
 for(const [role,label] of Object.entries(roleNames)){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(el('role').value===role));b.onclick=()=>{el('role').value=role;for(const x of el('roleButtons').children)x.setAttribute('aria-pressed',String(x===b))};el('roleButtons').append(b)}
-function renderModelChoices(data){const root=el('modelChoices');root.replaceChildren();for(const m of data.models.filter(x=>!x.embedding&&x.digest)){const row=document.createElement('div');const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.value=m.name;label.append(check,document.createTextNode(' Comparer '+m.name+' · '+m.roles.join(', ')));row.append(label);for(const [role,name] of Object.entries(roleNames).filter(([r])=>r!=='auto')){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=async()=>{if(!confirm('Affecter '+m.name+' à '+name+' et mémoriser ce choix ?'))return;try{await post('/api/local/models/select',{role,model:m.name,digest:m.digest});await refreshModels();await refresh()}catch(e){el('benchmarkResult').textContent=e.message}};row.append(b)}root.append(row)}}
+function renderModelChoices(data){const root=el('modelChoices');root.replaceChildren();for(const m of data.models.filter(x=>!x.embedding&&x.digest)){const row=document.createElement('div');const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.value=m.name;label.append(check,document.createTextNode(' Comparer '+m.name+' · '+m.roles.join(', ')));row.append(label);for(const [role,name] of Object.entries(roleNames).filter(([r])=>r!=='auto')){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=async()=>{if(!confirm('Affecter '+m.name+' à '+name+' et mémoriser ce choix ?'))return;try{await post('/api/local/models/select',{role,model:m.name,digest:m.digest});await refreshModels();document.getElementById("eccReload").click();await refresh()}catch(e){el('benchmarkResult').textContent=e.message}};row.append(b)}root.append(row)}}
 async function runBenchmark(policy){const names=Array.from(el('modelChoices').querySelectorAll('input:checked'),x=>x.value);if(names.length<1||names.length>4){el('benchmarkResult').textContent='Sélectionner 1 à 4 modèles.';return}el('benchmarkAccuracy').disabled=el('benchmarkSpeed').disabled=true;el('benchmarkResult').textContent='Comparaison locale en cours, plusieurs minutes possibles…';try{const r=await post('/api/local/models/benchmark',{models:names,category:el('benchmarkCategory').value,policy});el('benchmarkResult').textContent=JSON.stringify(r,null,2)}catch(e){el('benchmarkResult').textContent=e.message}finally{el('benchmarkAccuracy').disabled=el('benchmarkSpeed').disabled=false}}
 el('benchmarkAccuracy').onclick=()=>runBenchmark('accuracy');el('benchmarkSpeed').onclick=()=>runBenchmark('speed');
 el('loadCatalog').onclick=async()=>{try{const d=await request('/api/local/model-store');const root=el('modelCatalog');root.replaceChildren();if(!d.enabled)root.append(document.createTextNode('Téléchargements désactivés par la politique locale.'));for(const [name,info] of Object.entries(d.catalog)){const row=document.createElement('div');row.append(document.createTextNode(name+' · '+info.role+' · espace estimé '+info.estimated_gb+' Go '));const b=document.createElement('button');b.textContent='Installer';b.disabled=!d.enabled;b.onclick=async()=>{if(!confirm('Autoriser Ollama à télécharger '+name+' depuis Internet ?'))return;for(const x of root.querySelectorAll('button'))x.disabled=true;const timer=setInterval(async()=>{try{const s=await request('/api/local/model-store');el('downloadProgress').textContent=JSON.stringify(s.download,null,2)}catch(e){}},2000);try{const result=await post('/api/local/model-store/install',{model:name,confirmed:true});el('downloadProgress').textContent=JSON.stringify(result,null,2);await refreshModels()}catch(e){el('downloadProgress').textContent=e.message}finally{clearInterval(timer);await el('loadCatalog').onclick()}};row.append(b);root.append(row)}}catch(e){el('downloadProgress').textContent=e.message}};
@@ -98,4 +114,74 @@ el('gridHistory').onclick=async()=>{try{const d=await request('/api/local/grid/h
 el('gridForm').onsubmit=async e=>{e.preventDefault();const o=gridChoice;if(!o){el('gridResult').textContent='Choisissez un modèle';return}const b=el('gridForm').querySelector('button[type=submit]');b.disabled=true;el('gridResult').textContent='Calcul local en cours…';try{const d=await post('/api/local/grid/run',{model:o.value,digest:o.dataset.digest,prompt:el('gridPrompt').value,required_gib:Number(el('gridMemory').value)});el('gridResult').textContent=d.result?d.result.text:d.state;await el('gridHistory').onclick()}catch(e){el('gridResult').textContent=e.message}finally{b.disabled=false}};
 const certPanel=document.createElement('section');certPanel.innerHTML='<h3>NUMIDIA Security — certificats publics</h3><p>Inspection locale uniquement. Ne sélectionnez jamais une clé privée.</p><form id="certInspectForm"><label for="certPublicFile">Certificat public PEM</label><input id="certPublicFile" type="file" accept=".pem,.crt,.cer" required><button>Inspecter le certificat</button></form><pre id="certInspectResult" aria-live="polite"></pre>';el('securityPanel').append(certPanel);
 el('certInspectForm').onsubmit=async e=>{e.preventDefault();const f=el('certPublicFile').files[0],out=el('certInspectResult'),b=el('certInspectForm').querySelector('button');if(!f||f.size>16384){out.textContent='Certificat absent ou trop volumineux';return}b.disabled=true;try{const pem=await f.text();if(pem.includes('PRIVATE KEY')||!pem.includes('-----BEGIN CERTIFICATE-----'))throw Error('Certificat public PEM uniquement');const d=await post('/api/local/security/certificate',{pem});out.textContent='Sujet : '+d.subject+'\\nÉmetteur : '+d.issuer+'\\nEmpreinte : '+d.fingerprint+'\\nExpiration : '+d.expires+'\\nÉtat : '+({within_validity:'Dans la période de validité',renew_soon:'Renouveler prochainement',expired:'Expiré',not_yet_valid:'Pas encore valide'}[d.status]||d.status)+'\\nSignature et autorisation non vérifiées.'}catch(e){out.textContent=e.message}finally{b.disabled=false}};
-</script></body></html>
+</script><script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const form = byId('eccForm'), choices = byId('eccChoices'), run = byId('eccRun');
+  const task = byId('eccTask'), status = byId('eccStatus'), out = byId('eccAnswer');
+  let selected, busy = false;
+  function choose(profile) {
+    selected = profile;
+    for (const b of choices.children) b.setAttribute('aria-pressed', String(b.value === profile.id));
+    byId('eccGuide').textContent = profile.guide;
+    status.textContent = profile.model ? 'Modèle · ' + profile.model : 'Mode Ollama local requis.';
+    out.textContent = '';
+    run.disabled = !profile.model;
+  }
+  async function load() {
+    try {
+      const response = await fetch('/api/local/ecc');
+      if (!response.ok) throw Error();
+      const profiles = await response.json();
+      choices.replaceChildren();
+      for (const profile of profiles) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.value = profile.id;
+        button.textContent = profile.label;
+        button.onclick = () => choose(profile);
+        choices.append(button);
+      }
+      choose(profiles.find(p => p.id === selected?.id) || profiles[0]);
+    } catch {
+      status.textContent = 'Profils indisponibles. Rechargez la page.';
+    }
+  }
+  byId('eccClear').onclick = () => {
+    task.value = '';
+    out.textContent = '';
+    if (selected) choose(selected);
+    task.focus();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (busy || !selected || !selected.model) return;
+    if (!task.value.trim()) { status.textContent = 'Précisez votre demande.'; return; }
+    busy = true;
+    for (const field of form.elements) field.disabled = true;
+    status.textContent = 'Analyse locale en cours…';
+    out.textContent = '';
+    try {
+      const response = await fetch('/api/local/ecc', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({profile: selected.id, model: selected.model, task: task.value})
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        status.textContent = data.erreur || 'Demande refusée.';
+        return;
+      }
+      status.textContent = selected.label + ' · ' + data.model;
+      out.textContent = data.answer;
+    } catch {
+      status.textContent = 'Connexion locale interrompue.';
+    } finally {
+      busy = false;
+      for (const field of form.elements) field.disabled = false;
+    }
+  };
+  byId("eccReload").onclick = load;
+  load();
+})();
+</script>
+</body></html>

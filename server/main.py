@@ -16,6 +16,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import ecc_local
 from . import learning, collective, router, inference_gate, model_manager, decision, analytics, office, deep_research, knowledge_graph, conversations, code_lab, scheduler, evaluation, monitor, agents, autonomy, fleet, knowledge, mission_store, leecher, maitre, medias, memoire, rendu, scenes
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -528,6 +529,7 @@ class LocalChat(BaseModel):
     workspace: str | None = Field(default=None,max_length=64)
 
 LOCAL_CHAT_LOCK = asyncio.Lock()
+ecc_local.register(app, LOCAL_CHAT_LOCK, TACHES)
 
 @app.get("/control", response_class=HTMLResponse)
 async def control():
