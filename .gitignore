@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+cles.json
+*.db
+*.db-wal
+*.db-shm
+media/
+data/

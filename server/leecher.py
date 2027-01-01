@@ -8,6 +8,7 @@ import re
 from html import unescape
 
 import httpx
+from .medias import _public_get
 
 TAG_RE = re.compile(r"<[^>]+>")
 STOP = {"le", "la", "les", "de", "des", "du", "un", "une", "et", "ou", "en",
@@ -30,7 +31,7 @@ def _mots(text: str, limite: int = 7) -> str:
 
 async def _get(http: httpx.AsyncClient, url: str, **kw) -> str | None:
     try:
-        r = await http.get(url, timeout=12.0, follow_redirects=True,
+        r = await _public_get(http, url, timeout=12.0, follow_redirects=False,
                            headers={"User-Agent":
                                     "Mozilla/5.0 STARTRECK/1.0 recherche"},
                            **kw)
@@ -151,7 +152,7 @@ async def moissonner(question: str, sous_questions: list[str],
         if mots and mots not in requetes:
             requetes.append(mots)
     docs: dict[str, dict] = {}
-    async with httpx.AsyncClient() as http:
+    async with httpx.AsyncClient(trust_env=False) as http:
         taches = []
         for nom, moteur in MOTEURS.items():
             for i, requete in enumerate(requetes):

@@ -10,135 +10,16 @@ echo   Tout s'installe DANS CE DOSSIER : %~dp0
 echo  ============================================
 echo.
 
-where curl >nul 2>nul
-if errorlevel 1 (
-  echo [X] curl.exe introuvable. Utilise Windows 10 1803 ou superieur.
-  pause & exit /b 1
+if not exist "server\main.py" (
+  echo [X] Extraire le depot complet audite avant lancement.
+  exit /b 1
 )
-where tar >nul 2>nul
-if errorlevel 1 (
-  echo [X] tar.exe introuvable. Utilise Windows 10 1803 ou superieur.
-  pause & exit /b 1
+if not exist ".venv\Scripts\python.exe" (
+  echo [X] Creer le venv et installer les dependances manuellement apres verification.
+  exit /b 1
 )
-
-set "PYTHON=python"
-where python >nul 2>nul
-if errorlevel 1 (
-  where py >nul 2>nul
-  if not errorlevel 1 set "PYTHON=py -3"
-)
-
-if "%PYTHON%"=="python" (
-  where python >nul 2>nul
-  if errorlevel 1 (
-    where winget >nul 2>nul
-    if not errorlevel 1 (
-      echo [*] Python absent : installation via Winget...
-      winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements >nul
-      where python >nul 2>nul
-      if not errorlevel 1 set "PYTHON=python"
-      if "%PYTHON%"=="python" (
-        where py >nul 2>nul
-        if not errorlevel 1 set "PYTHON=py -3"
-      )
-    )
-  )
-)
-
-where python >nul 2>nul
-if errorlevel 1 (
-  where py >nul 2>nul
-  if errorlevel 1 (
-    echo [X] Python 3.10+ est necessaire.
-    echo     Installe-le depuis https://www.python.org/downloads/ en cochant Add python.exe to PATH.
-    pause & exit /b 1
-  )
-  set "PYTHON=py -3"
-)
-
-echo [*] Dossier d'installation : %CD%
-echo [*] Telechargement de la derniere version du projet...
-curl -L -sS --fail -o dz-star.zip https://github.com/LaurentVoanhcool/DZ-STAR-IA-BY-VOANH/archive/refs/heads/main.zip
-if errorlevel 1 goto :horsligne
-
-if exist "DZ-STAR-IA-BY-VOANH-main" rmdir /s /q "DZ-STAR-IA-BY-VOANH-main"
-tar -xf dz-star.zip 2>nul
-if not exist "DZ-STAR-IA-BY-VOANH-main\server\main.py" goto :horsligne
-
-echo [*] Mise a jour du code sans effacer .venv, media et les cles...
-xcopy /e /i /y "DZ-STAR-IA-BY-VOANH-main\server" "server" >nul
-xcopy /e /i /y "DZ-STAR-IA-BY-VOANH-main\web" "web" >nul
-copy /y "DZ-STAR-IA-BY-VOANH-main\requirements.txt" "requirements.txt" >nul
-if exist "DZ-STAR-IA-BY-VOANH-main\cles.exemple.json" copy /y "DZ-STAR-IA-BY-VOANH-main\cles.exemple.json" "cles.exemple.json" >nul
-if exist "DZ-STAR-IA-BY-VOANH-main\README.md" copy /y "DZ-STAR-IA-BY-VOANH-main\README.md" "README.md" >nul
-rmdir /s /q "DZ-STAR-IA-BY-VOANH-main"
-del /q dz-star.zip >nul 2>nul
-goto :venv
-
-:horsligne
-del /q dz-star.zip >nul 2>nul
-if exist "server\main.py" (
-  echo [!] Internet indisponible : utilisation de la version deja installee.
-  goto :venv
-)
-echo [X] Telechargement impossible et aucune installation existante.
-pause & exit /b 1
-
-:venv
-if not exist ".venv" %PYTHON% -m venv .venv
-if errorlevel 1 (
-  echo [X] Impossible de creer l'environnement Python.
-  pause & exit /b 1
-)
-".venv\Scripts\python.exe" -m pip install --upgrade pip --quiet
-echo [*] Installation des dependances FastAPI, uvicorn et httpx...
-".venv\Scripts\python.exe" -m pip install -r requirements.txt --quiet
-if errorlevel 1 (
-  ".venv\Scripts\python.exe" -c "import fastapi, uvicorn, httpx" >nul 2>nul
-  if errorlevel 1 (
-    echo [X] Echec de l'installation des dependances.
-    pause & exit /b 1
-  )
-)
-
-set "FFBIN=%LOCALAPPDATA%\DZ-STAR-IA\ffmpeg\bin"
-if exist "%FFBIN%\ffmpeg.exe" goto :ffmpeg_ok
+".venv\Scripts\python.exe" -m pip check
+if errorlevel 1 exit /b 1
 where ffmpeg >nul 2>nul
-if not errorlevel 1 goto :ffmpeg_ok
-echo [*] ffmpeg absent : telechargement pour l'export MP4...
-curl -L -sS --fail -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-if errorlevel 1 goto :ffmpeg_winget
-if exist "%LOCALAPPDATA%\DZ-STAR-IA\ffmpeg" rmdir /s /q "%LOCALAPPDATA%\DZ-STAR-IA\ffmpeg"
-powershell -NoProfile -Command "Expand-Archive -Force 'ffmpeg.zip' '%LOCALAPPDATA%\DZ-STAR-IA\ffmpeg-dl'" >nul
-if errorlevel 1 goto :ffmpeg_winget
-for /d %%D in ("%LOCALAPPDATA%\DZ-STAR-IA\ffmpeg-dl\ffmpeg-*") do (
-  robocopy "%%D\bin" "%FFBIN%" /e /nfl /ndl /njh /njs >nul
-)
-rmdir /s /q "%LOCALAPPDATA%\DZ-STAR-IA\ffmpeg-dl" >nul 2>nul
-del /q ffmpeg.zip >nul 2>nul
-if exist "%FFBIN%\ffmpeg.exe" goto :ffmpeg_ok
-
-:ffmpeg_winget
-del /q ffmpeg.zip >nul 2>nul
-where winget >nul 2>nul
-if not errorlevel 1 (
-  winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements >nul
-)
-if exist "%FFBIN%\ffmpeg.exe" goto :ffmpeg_ok
-echo [!] ffmpeg non installe : l'animation reste disponible, l'export MP4 sera refuse.
-goto :lancement
-
-:ffmpeg_ok
-if exist "%FFBIN%\ffmpeg.exe" set "PATH=%FFBIN%;%PATH%"
-echo [*] ffmpeg pret pour l'export MP4.
-
-:lancement
-echo.
-echo  ============================================
-echo   DZ-STAR-IA pret : http://127.0.0.1:7891
-echo   Ferme cette fenetre pour arreter le serveur.
-echo  ============================================
-echo.
-start "" cmd /c "timeout /t 3 >nul & start http://127.0.0.1:7891"
+if errorlevel 1 echo [!] FFmpeg absent : export MP4 indisponible.
 ".venv\Scripts\python.exe" -m uvicorn server.main:app --host 127.0.0.1 --port 7891
-pause

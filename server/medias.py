@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import socket
+from urllib.parse import urlsplit
 import json
 import re
 import sqlite3
+from contextlib import closing
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -13,6 +17,48 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import httpx
+from . import fleet
+
+async def _public_get(client, url, **kwargs):
+    if not fleet.WEB_RESEARCH:
+        raise ValueError("Recherche réseau désactivée")
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("URL interdite")
+    if parsed.port not in {None, 80, 443}:
+        raise ValueError("Port interdit")
+    addresses = await asyncio.get_running_loop().getaddrinfo(
+        parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80),
+        type=socket.SOCK_STREAM)
+    if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):
+        raise ValueError("Adresse non publique interdite")
+    kwargs["follow_redirects"] = False
+    # Connect to the validated IP, preserving HTTP Host and TLS SNI.
+    # This avoids a second DNS lookup of the untrusted hostname.
+    target = httpx.URL(url)
+    ip = addresses[0][4][0]
+    headers = httpx.Headers(kwargs.pop("headers", {}))
+    headers["Host"] = target.netloc.decode("ascii")
+    headers["Accept-Encoding"] = "identity"
+    headers["Connection"] = "close"
+    extensions = dict(kwargs.pop("extensions", {}))
+    extensions["sni_hostname"] = parsed.hostname
+    pinned = target.copy_with(host=ip)
+    async with client.stream("GET", pinned, headers=headers,
+                             extensions=extensions, **kwargs) as response:
+        if response.headers.get("content-encoding", "identity").lower() != "identity":
+            raise ValueError("Compression distante interdite")
+        chunks = bytearray()
+        async for chunk in response.aiter_bytes(chunk_size=65536):
+            if len(chunks) + len(chunk) > 5 * 1024 * 1024:
+                raise ValueError("Document trop volumineux")
+            chunks.extend(chunk)
+        clean_headers = httpx.Headers(response.headers)
+        for key in ("content-encoding", "content-length", "transfer-encoding"):
+            clean_headers.pop(key, None)
+        return httpx.Response(response.status_code, headers=clean_headers,
+                              content=bytes(chunks), request=response.request)
+
 
 DOSSIER = Path.home() / "STARTRECK"
 DB_PATH = DOSSIER / "medias.db"
@@ -71,7 +117,7 @@ def _connexion() -> sqlite3.Connection:
 def initialiser() -> None:
     DOSSIER.mkdir(parents=True, exist_ok=True)
     seeds = json.loads(SEED.read_text(encoding="utf-8"))
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         connexion.executescript(SCHEMA)
         for media in seeds:
             connexion.execute(
@@ -99,13 +145,13 @@ def _media_dict(row: sqlite3.Row) -> dict:
 
 def liste_medias() -> list[dict]:
     initialiser()
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         rows = connexion.execute("SELECT * FROM medias").fetchall()
     return sorted((_media_dict(row) for row in rows), key=lambda media: media["score"], reverse=True)
 
 
 def _medias_pour_test(limite: int | None = None, tous: bool = False) -> list[sqlite3.Row]:
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         if tous:
             rows = connexion.execute("SELECT * FROM medias ORDER BY priorite DESC, fiabilite DESC").fetchall()
         else:
@@ -228,7 +274,7 @@ async def _tester_un(client: httpx.AsyncClient, media: sqlite3.Row) -> None:
     disponible = 0
     erreur = ""
     try:
-        response = await client.get(media["flux"], timeout=10, follow_redirects=True,
+        response = await _public_get(client, media["flux"], timeout=10, follow_redirects=True,
                                     headers={"User-Agent": USER_AGENT})
         response.raise_for_status()
         parser_flux(response.content)
@@ -236,7 +282,7 @@ async def _tester_un(client: httpx.AsyncClient, media: sqlite3.Row) -> None:
     except Exception as exc:
         erreur = str(exc)[:240]
     delai = round((datetime.now(timezone.utc) - debut).total_seconds() * 1000)
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         connexion.execute(
             """UPDATE medias SET disponible=?, dernier_test=?, delai_ms=?, erreur=?
             WHERE id=?""",
@@ -250,7 +296,7 @@ async def tester_disponibilite(ids: list[str] | None = None, tous: bool = False)
     if ids is not None:
         rows = [row for row in rows if row["id"] in ids]
     sem = asyncio.Semaphore(3)
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=False) as client:
         async def tester(row: sqlite3.Row) -> None:
             async with sem:
                 await _tester_un(client, row)
@@ -259,7 +305,7 @@ async def tester_disponibilite(ids: list[str] | None = None, tous: bool = False)
 
 
 async def _items_flux(client: httpx.AsyncClient, media: dict) -> list[dict]:
-    response = await client.get(media["flux"], timeout=12, follow_redirects=True,
+    response = await _public_get(client, media["flux"], timeout=12, follow_redirects=True,
                                 headers={"User-Agent": USER_AGENT})
     response.raise_for_status()
     return parser_flux(response.content)
@@ -271,7 +317,7 @@ async def _lire_article(client: httpx.AsyncClient, item: dict) -> str:
     if not url.startswith(("http://", "https://")):
         return texte_flux[:6000]
     try:
-        response = await client.get(url, timeout=12, follow_redirects=True,
+        response = await _public_get(client, url, timeout=12, follow_redirects=True,
                                     headers={"User-Agent": USER_AGENT})
         if response.status_code == 200:
             texte = extraire_texte_html(response.text)
@@ -283,7 +329,7 @@ async def _lire_article(client: httpx.AsyncClient, item: dict) -> str:
 
 
 def _enregistrer_connaissance(doc: dict, requete: str) -> None:
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         connexion.execute(
             """INSERT INTO connaissances
             (url, titre, media_id, media, pays, sujet, texte, date_publication,
@@ -306,7 +352,7 @@ async def rechercher(requete: str, publier=None, max_articles: int = 12) -> list
     if not disponibles:
         return []
     sem = asyncio.Semaphore(3)
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=False) as client:
         async def traitier(media: dict) -> list[dict]:
             async with sem:
                 try:
@@ -356,7 +402,7 @@ def connaissances(recherche: str = "", categorie: str = "", limite: int = 150) -
         clauses.append("categorie=?")
         params.append(categorie)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         rows = connexion.execute(
             f"SELECT * FROM connaissances{where} ORDER BY date_extraction DESC LIMIT ?",
             (*params, max(1, min(limite, 500))),
@@ -366,7 +412,7 @@ def connaissances(recherche: str = "", categorie: str = "", limite: int = 150) -
 
 def categories() -> list[str]:
     initialiser()
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         rows = connexion.execute(
             "SELECT DISTINCT categorie FROM connaissances WHERE categorie != '' ORDER BY categorie"
         ).fetchall()
@@ -376,7 +422,7 @@ def categories() -> list[str]:
 def mettre_a_jour_classes(classes: list[dict]) -> int:
     initialiser()
     total = 0
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         for item in classes:
             if not isinstance(item, dict) or not item.get("url"):
                 continue
@@ -394,7 +440,7 @@ def mettre_a_jour_classes(classes: list[dict]) -> int:
 
 def stats() -> dict:
     initialiser()
-    with _connexion() as connexion:
+    with closing(_connexion()) as connexion, connexion:
         total = connexion.execute("SELECT COUNT(*) FROM connaissances").fetchone()[0]
         disponibles = connexion.execute("SELECT COUNT(*) FROM medias WHERE disponible=1").fetchone()[0]
         medias_total = connexion.execute("SELECT COUNT(*) FROM medias").fetchone()[0]
